@@ -56,13 +56,9 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 
-# Prisma engines + schema have to travel with the app for prisma db push /
-# migrate deploy at startup. Prisma reads schema.prisma at runtime when
-# Prisma Client is instantiated against the engine on disk.
-COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules/@prisma ./node_modules/@prisma
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules/.prisma ./node_modules/.prisma
-COPY --from=builder --chown=nextjs:nodejs /app/scripts ./scripts
+# Prisma 7 generates the client into `src/generated/prisma`; the standalone
+# output's tracer picks it up automatically into `.next/standalone`. No
+# extra copies needed — schema.prisma + db push live in the `tools` stage.
 
 USER nextjs
 EXPOSE 3000
