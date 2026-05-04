@@ -1,0 +1,83 @@
+# Production compose. Run with:
+#   docker compose -f docker-compose.prod.yml up -d
+# Reads env from `.env` (copy from `.env.example` and fill in real values).
+# DATABASE_URL inside containers points at the `postgres` service hostname,
+# regardless of what the operator set in their local .env.
+
+name: alex-shop-prod
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: alex-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-alex}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD required}
+      POSTGRES_DB: ${POSTGRES_DB:-alex_shop}
+      TZ: Asia/Vladivostok
+      PGTZ: Asia/Vladivostok
+    volumes:
+      - alex_postgres_data:/var/lib/postgresql/data
+    # No host port mapping — DB only reachable from the app container,
+    # tighter blast radius if SSH on the VPS gets compromised.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-alex} -d ${POSTGRES_DB:-alex_shop}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: alex-app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      # Override the `localhost:5433` from .env — inside the compose
+      # network postgres is reachable as `postgres:5432`.
+      DATABASE_URL: postgresql://${POSTGRES_USER:-alex}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-alex_shop}?schema=public
+      DIRECT_URL: postgresql://${POSTGRES_USER:-alex}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-alex_shop}?schema=public
+      NODE_ENV: production
+    ports:
+      - "127.0.0.1:3000:3000"
+    # Plain start. Schema sync happens via the one-shot `migrate` service
+    # below (run on first deploy or when schema changes), not on every
+    # restart — auto-pushing in prod risks running --accept-data-loss
+    # against live tables on a containers crash-loop.
+    command: ["node", "server.js"]
+
+  # One-shot migrator. Run with:
+  #   docker compose -f docker-compose.prod.yml run --rm migrate
+  # This applies the Prisma schema to Postgres + reseeds 57 FE cities and
+  # 33 own pickup points. Idempotent on repeat runs.
+  migrate:
+    profiles: ["tools"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: tools
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-alex}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-alex_shop}?schema=public
+      DIRECT_URL: postgresql://${POSTGRES_USER:-alex}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-alex_shop}?schema=public
+    command: >
+      sh -c "
+        npx prisma db push --skip-generate &&
+        npx tsx scripts/reseed-cities.ts &&
+        npx tsx scripts/reseed-pickup-points.ts &&
+        npx prisma db seed
+      "
+
+volumes:
+  alex_postgres_data:
+    name: alex_postgres_data

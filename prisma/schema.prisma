@@ -1,0 +1,924 @@
+// Alex Shop — Prisma schema
+// Voronova Agro: интернет-магазин садового и сельхозинструмента
+// БД: PostgreSQL 17. ORM: Prisma 7. Auth.js v5 совместимая схема.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ===========================================================================
+// AUTH (Auth.js v5)
+// ===========================================================================
+
+enum UserRole {
+  CUSTOMER
+  ADMIN
+  STAFF
+}
+
+model User {
+  id                  String    @id @default(cuid())
+  name                String?
+  email               String    @unique
+  emailVerified       DateTime?
+  image               String?
+  passwordHash        String?
+  phone               String?
+  role                UserRole  @default(CUSTOMER)
+  preferredCurrency   String    @default("RUB")
+  notificationsPrefs  Json? // { orderUpdates, promotions, newsletter, sms }
+  totpSecret          String? // TOTP secret for 2FA, null = disabled (encrypted at rest)
+  totpEnabled         Boolean   @default(false)
+  totpLastUsedCounter Int? // last accepted RFC 6238 step, blocks code re-use
+  // 2FA recovery codes — array of { codeHash: string, usedAt: string|null }.
+  // Hash uses SHA-256 (no bcrypt — codes are high-entropy random strings,
+  // not user-typed secrets). Generated when 2FA is confirmed; one-shot use.
+  recoveryCodes       Json      @default("[]")
+  passwordChangedAt   DateTime? // bumped on password change to invalidate older JWTs
+  failedSignInCount   Int       @default(0)
+  lockedUntil         DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  accounts                  Account[]
+  sessions                  Session[]
+  addresses                 Address[]
+  orders                    Order[]
+  carts                     Cart[]
+  reviews                   Review[]
+  wishlist                  WishlistItem[]
+  notifications             Notification[]
+  consents                  Consent[]
+  emailVerificationRequests EmailVerificationRequest[]
+  passwordResetRequests     PasswordResetRequest[]
+  supportTickets            SupportTicket[]            @relation("SupportCustomer")
+  supportAssigned           SupportTicket[]            @relation("SupportAssignee")
+  supportMessages           SupportMessage[]           @relation("SupportAuthor")
+
+  @@index([email])
+}
+
+// Subscription to "back in stock" alerts. Uses double-opt-in: a confirmation
+// link is emailed before the address gets stored as confirmed. Without it,
+// anyone could subscribe-bomb arbitrary addresses through the public form.
+model StockNotifyRequest {
+  id               String    @id @default(cuid())
+  productId        String
+  email            String
+  confirmTokenHash String?   @unique
+  confirmedAt      DateTime?
+  notifiedAt       DateTime?
+  createdAt        DateTime  @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, email])
+  @@index([productId, confirmedAt])
+}
+
+// Inbound webhooks (ЮKassa retries failed deliveries for up to 24 h).
+// We persist every event id; the unique constraint guarantees that a
+// duplicate retry can't double-process a successful payment.
+model WebhookEvent {
+  id         String   @id @default(cuid())
+  source     String // "yookassa"
+  externalId String // event.object.id
+  type       String // "payment.succeeded" | "payment.canceled"
+  receivedAt DateTime @default(now())
+  payload    Json?
+
+  @@unique([source, externalId])
+  @@index([type, receivedAt])
+}
+
+// Append-only audit trail of security-relevant events. Used for incident
+// response (OWASP A09 Logging) and for the operator's record of who did what
+// with whose data (FZ-152 art. 18.1 cl. 7).
+model AuditEvent {
+  id        String   @id @default(cuid())
+  type      String // e.g. "signin.success", "signin.fail", "password.changed", "2fa.enabled", "admin.order.status"
+  userId    String?
+  actorId   String? // separate from userId so admin actions on a user are auditable
+  ip        String?
+  userAgent String?  @db.Text
+  meta      Json?
+  createdAt DateTime @default(now())
+
+  @@index([type, createdAt])
+  @@index([userId])
+}
+
+// Two-step sign-up: when a user submits the form we don't create a real
+// User row — we stash the credentials here and email them a 6-digit code.
+// Only after the code is entered correctly does the User get created. This
+// stops accidental typos in the email field from squatting unrecoverable
+// accounts: the user can re-submit with the correct email, the old pending
+// row simply expires.
+model PendingRegistration {
+  id               String   @id @default(cuid())
+  email            String   @unique
+  name             String
+  passwordHash     String
+  phone            String?
+  consentMarketing Boolean  @default(false)
+  codeHash         String // sha-256 of the 6-digit code (numeric only)
+  attempts         Int      @default(0)
+  expiresAt        DateTime
+  createdAt        DateTime @default(now())
+
+  @@index([email])
+}
+
+// Used for re-verifying email after a profile change ("Сменить email" flow,
+// not yet implemented). The link variant lives separately from the code-based
+// initial-signup flow.
+model EmailVerificationRequest {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model PasswordResetRequest {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// 152-FZ art. 9 cl. 4: operator must be able to prove the fact of consent.
+// One row per granted consent: type + privacy-policy version + IP/UA snapshot.
+// Rows are kept even after the user account is deleted (SetNull) so legal
+// evidence survives the right-to-erasure flow.
+model Consent {
+  id        String   @id @default(cuid())
+  userId    String?
+  type      String // "personal_data" | "marketing" | "cookies_all" | "cookies_essential"
+  version   String // policy version, e.g. "2026-05-03"
+  ip        String?
+  userAgent String?  @db.Text
+  givenAt   DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([type])
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ===========================================================================
+// REFERENCE / GEO
+// ===========================================================================
+
+model Currency {
+  code      String  @id // RUB, BYN, KZT, KGS, AMD, UZS, AZN, TJS
+  name      String
+  symbol    String
+  rateToRub Decimal @db.Decimal(18, 6) // 1 unit of this currency = X RUB
+  isActive  Boolean @default(true)
+  sortOrder Int     @default(0)
+}
+
+model Country {
+  code      String    @id // RU, BY, KZ, KG, AM, UZ, AZ, TJ
+  name      String
+  flag      String? // emoji
+  cities    City[]
+  addresses Address[]
+}
+
+model City {
+  id          String  @id @default(cuid())
+  name        String
+  slug        String? @unique // for URLs/cookies (e.g. "vladivostok"); set by seed
+  countryCode String
+  region      String?
+  hasPickup   Boolean @default(false)
+
+  // Courier integration codes
+  cdekCode     Int?    @unique // CDEK city_code
+  boxberryCode String? @unique
+  fiasId       String? @unique // ФИАС (Pochta России / Dadata)
+
+  // Geographic data — used for nearest-city lookup from IP
+  lat Float?
+  lng Float?
+
+  // UX flags
+  isPopular Boolean @default(false) // shown as chip in city picker
+  isFarEast Boolean @default(false) // primary delivery zone
+
+  // Sorting hint in search results
+  population Int?
+
+  country      Country       @relation(fields: [countryCode], references: [code])
+  pickupPoints PickupPoint[]
+  addresses    Address[]
+  orders       Order[]
+
+  @@index([countryCode, name])
+  @@index([isPopular])
+  @@index([isFarEast])
+}
+
+enum PickupSource {
+  OWN
+  CDEK
+  BOXBERRY
+}
+
+model PickupPoint {
+  id             String       @id @default(cuid())
+  source         PickupSource @default(OWN)
+  externalCode   String? // CDEK PVZ code, Boxberry id
+  cityId         String
+  name           String? // "Постамат СДЭК", "Пункт выдачи Boxberry"
+  address        String
+  latitude       Float?
+  longitude      Float?
+  schedule       String? // "Пн-Пт 9:00-18:00"
+  phone          String?
+  hasCardPayment Boolean      @default(false)
+  hasCashOnly    Boolean      @default(false)
+  isPostamat     Boolean      @default(false)
+  imageUrls      String[]     @default([])
+  isActive       Boolean      @default(true)
+  syncedAt       DateTime?
+
+  city   City    @relation(fields: [cityId], references: [id])
+  orders Order[]
+
+  @@unique([source, externalCode])
+  @@index([cityId, isActive])
+}
+
+// ===========================================================================
+// ADDRESS
+// ===========================================================================
+
+model Address {
+  id          String   @id @default(cuid())
+  userId      String?
+  fullName    String
+  phone       String
+  countryCode String
+  cityId      String?
+  cityName    String // denormalized
+  region      String?
+  postalCode  String?
+  street      String
+  house       String?
+  apartment   String?
+  comment     String?
+  isDefault   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  user           User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  country        Country @relation(fields: [countryCode], references: [code])
+  city           City?   @relation(fields: [cityId], references: [id])
+  shippingOrders Order[] @relation("ShippingAddress")
+  billingOrders  Order[] @relation("BillingAddress")
+
+  @@index([userId])
+}
+
+// ===========================================================================
+// CATALOG
+// ===========================================================================
+
+model Category {
+  id              String   @id @default(cuid())
+  parentId        String?
+  slug            String   @unique
+  name            String
+  description     String?  @db.Text
+  imageUrl        String?
+  sortOrder       Int      @default(0)
+  isActive        Boolean  @default(true)
+  metaTitle       String?
+  metaDescription String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children Category[] @relation("CategoryTree")
+  products Product[]
+
+  @@index([parentId])
+}
+
+model Brand {
+  id          String    @id @default(cuid())
+  slug        String    @unique
+  name        String
+  logoUrl     String?
+  description String?   @db.Text
+  country     String?
+  isActive    Boolean   @default(true)
+  products    Product[]
+}
+
+model Product {
+  id          String  @id @default(cuid())
+  slug        String  @unique
+  sku         String  @unique
+  name        String
+  shortDesc   String? @db.Text
+  description String? @db.Text
+  categoryId  String
+  brandId     String?
+
+  // Базовая цена в копейках (RUB), хранится как integer
+  basePrice    Int
+  // Цена «было» для отображения скидки (опц.)
+  comparePrice Int?
+
+  isActive             Boolean @default(true)
+  isFeatured           Boolean @default(false)
+  isNew                Boolean @default(false)
+  isHit                Boolean @default(false)
+  // PP RF 924 / ZoZPP art. 18: power tools (бензопилы, мотоблоки, генераторы)
+  // are "technically complex" and have a special return regime — must be
+  // disclosed on the product page.
+  isTechnicallyComplex Boolean @default(false)
+
+  weightGrams Int?
+  // Габариты в мм
+  lengthMm    Int?
+  widthMm     Int?
+  heightMm    Int?
+
+  warranty        String? // "12 месяцев"
+  countryOfOrigin String?
+
+  // Денормализованные агрегаты
+  ratingAvg   Float @default(0)
+  ratingCount Int   @default(0)
+  salesCount  Int   @default(0)
+  // Rolling 30-day sales count, recomputed nightly by /api/cron/alerts.
+  // Drives the "Самое популярное" rail — modern e-com (WB/Ozon/Amazon) ranks
+  // bestsellers by recent demand, not lifetime sales, so retired SKUs don't
+  // squat on the homepage forever.
+  salesLast30d Int  @default(0)
+
+  metaTitle       String?
+  metaDescription String?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  category Category @relation(fields: [categoryId], references: [id])
+  brand    Brand?   @relation(fields: [brandId], references: [id])
+
+  images        ProductImage[]
+  variants      ProductVariant[]
+  attributes    ProductAttribute[]
+  reviews       Review[]
+  wishlistItems WishlistItem[]
+  orderItems    OrderItem[]
+  cartItems     CartItem[]
+  stockNotifies StockNotifyRequest[]
+
+  @@index([categoryId])
+  @@index([brandId])
+  @@index([isActive, isFeatured])
+  @@index([slug])
+  @@index([salesLast30d])
+  @@index([createdAt])
+}
+
+model ProductImage {
+  id        String  @id @default(cuid())
+  productId String
+  url       String
+  alt       String?
+  sortOrder Int     @default(0)
+  isPrimary Boolean @default(false)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+}
+
+// Вариант = SKU комбинация (например, мощность 2000Вт vs 2500Вт + цвет)
+model ProductVariant {
+  id         String  @id @default(cuid())
+  productId  String
+  sku        String  @unique
+  name       String // "Мотоблок 2000Вт"
+  priceDelta Int     @default(0) // дополнительно к basePrice (копейки)
+  stock      Int     @default(0)
+  isActive   Boolean @default(true)
+
+  product         Product                 @relation(fields: [productId], references: [id], onDelete: Cascade)
+  attributeValues VariantAttributeValue[]
+  cartItems       CartItem[]
+  orderItems      OrderItem[]
+
+  @@index([productId])
+}
+
+// Глобальные атрибуты товара (мощность, объём, материал ручки)
+model Attribute {
+  id           String             @id @default(cuid())
+  code         String             @unique // "power_watts"
+  name         String // "Мощность"
+  unit         String? // "Вт"
+  type         AttributeType      @default(STRING)
+  values       AttributeValue[]
+  productAttrs ProductAttribute[]
+}
+
+enum AttributeType {
+  STRING
+  NUMBER
+  BOOLEAN
+  SELECT
+}
+
+model AttributeValue {
+  id          String @id @default(cuid())
+  attributeId String
+  value       String // нормализованное значение
+  label       String // отображаемое
+  sortOrder   Int    @default(0)
+
+  attribute     Attribute               @relation(fields: [attributeId], references: [id], onDelete: Cascade)
+  variantValues VariantAttributeValue[]
+  productAttrs  ProductAttribute[]
+
+  @@index([attributeId])
+}
+
+// Просто факт «у товара X характеристика Y = Z»
+model ProductAttribute {
+  productId   String
+  attributeId String
+  valueId     String?
+  textValue   String?
+
+  product   Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  attribute Attribute       @relation(fields: [attributeId], references: [id], onDelete: Cascade)
+  value     AttributeValue? @relation(fields: [valueId], references: [id])
+
+  @@id([productId, attributeId])
+}
+
+// Связь Variant ↔ значение атрибута (вариативные характеристики)
+model VariantAttributeValue {
+  variantId String
+  valueId   String
+
+  variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  value   AttributeValue @relation(fields: [valueId], references: [id], onDelete: Cascade)
+
+  @@id([variantId, valueId])
+}
+
+// ===========================================================================
+// CART
+// ===========================================================================
+
+model Cart {
+  id        String   @id @default(cuid())
+  userId    String?
+  sessionId String? // для гостей
+  currency  String   @default("RUB")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user  User?      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items CartItem[]
+
+  @@index([userId])
+  @@index([sessionId])
+}
+
+model CartItem {
+  id        String  @id @default(cuid())
+  cartId    String
+  productId String
+  variantId String?
+  quantity  Int     @default(1)
+  // Снимок цены на момент добавления (защита от изменения в БД)
+  unitPrice Int
+
+  cart    Cart            @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  product Product         @relation(fields: [productId], references: [id])
+  variant ProductVariant? @relation(fields: [variantId], references: [id])
+
+  @@unique([cartId, productId, variantId])
+  @@index([cartId])
+}
+
+// ===========================================================================
+// ORDERS
+// ===========================================================================
+
+enum OrderStatus {
+  PENDING // создан, ожидает оплаты
+  PAID // оплачен
+  PROCESSING // в обработке (комплектуется)
+  SHIPPED // отправлен
+  DELIVERED // доставлен
+  CANCELLED // отменён
+  REFUNDED // возвращён
+}
+
+enum PaymentMethod {
+  YOOKASSA // ЮKassa
+  CARD // картой
+  CASH // наличные при получении
+  TRANSFER // банковский перевод
+}
+
+enum DeliveryMethod {
+  PICKUP // самовывоз с собственного склада
+  COURIER // курьер
+  CDEK // СДЭК
+  BOXBERRY // Boxberry
+  POST // Почта России
+  TRANSPORT // транспортная компания
+}
+
+enum CancellationReason {
+  OUT_OF_STOCK
+  CUSTOMER_REQUEST
+  WRONG_ADDRESS
+  PAYMENT_TIMEOUT
+  FRAUD
+  OTHER
+}
+
+// Atomically-incremented per-year order number. Avoids race conditions that
+// `order.count() + 1` would introduce under concurrent checkout.
+model OrderCounter {
+  year       Int @id
+  lastNumber Int @default(0)
+}
+
+model Order {
+  id         String  @id @default(cuid())
+  number     String  @unique // человекочитаемый "VA-2026-00001"
+  userId     String?
+  guestEmail String?
+  guestPhone String?
+
+  status             OrderStatus         @default(PENDING)
+  paymentMethod      PaymentMethod
+  paymentStatus      String              @default("pending") // pending, paid, failed, refunded
+  paymentId          String? // ID транзакции в ЮKassa
+  deliveryMethod     DeliveryMethod
+  deliveryCost       Int                 @default(0) // копейки
+  trackingNumber     String?
+  trackingUrl        String? // tracking page URL (provided by courier or auto-generated)
+  courier            String? // 'CDEK' | 'BOXBERRY' | 'POST' | 'OWN'
+  cdekUuid           String?             @unique // CDEK order UUID, after creating in CDEK API
+  boxberryParcelId   String?             @unique
+  cancellationReason CancellationReason?
+  refundedAmount     Int                 @default(0) // копейки
+
+  shippingAddressId  String?
+  billingAddressId   String?
+  pickupPointId      String?
+  pickupPointAddress String? // snapshot in case PickupPoint is later removed from sync
+  cityId             String? // resolved customer city for analytics
+
+  subtotal Int // копейки
+  discount Int    @default(0)
+  total    Int // total = subtotal - discount + delivery
+  currency String @default("RUB")
+
+  customerNote String? @db.Text
+  internalNote String? @db.Text
+
+  couponId String?
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  paidAt      DateTime?
+  shippedAt   DateTime?
+  deliveredAt DateTime?
+  cancelledAt DateTime?
+
+  // Explicit SetNull: deleting a user anonymizes their orders (54-FZ requires
+  // 6-year retention of fiscal documents). Address SetNull mirrors User.delete
+  // cascading addresses while keeping the order row intact.
+  user            User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
+  shippingAddress Address?             @relation("ShippingAddress", fields: [shippingAddressId], references: [id], onDelete: SetNull)
+  billingAddress  Address?             @relation("BillingAddress", fields: [billingAddressId], references: [id], onDelete: SetNull)
+  pickupPoint     PickupPoint?         @relation(fields: [pickupPointId], references: [id], onDelete: SetNull)
+  city            City?                @relation(fields: [cityId], references: [id], onDelete: SetNull)
+  coupon          Coupon?              @relation(fields: [couponId], references: [id], onDelete: SetNull)
+  items           OrderItem[]
+  history         OrderStatusHistory[]
+  supportTickets  SupportTicket[]
+
+  @@index([userId])
+  @@index([status])
+  @@index([createdAt])
+  @@index([cityId])
+}
+
+model OrderItem {
+  id          String  @id @default(cuid())
+  orderId     String
+  productId   String
+  variantId   String?
+  // Снэпшот товара на момент заказа
+  productName String
+  productSku  String
+  variantName String?
+  unitPrice   Int // копейки
+  quantity    Int
+  totalPrice  Int // unitPrice * quantity
+
+  order   Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product         @relation(fields: [productId], references: [id])
+  variant ProductVariant? @relation(fields: [variantId], references: [id])
+
+  @@index([orderId])
+}
+
+model OrderStatusHistory {
+  id        String      @id @default(cuid())
+  orderId   String
+  status    OrderStatus
+  comment   String?
+  internal  Boolean     @default(false) // true = admin-only, hidden from customer
+  changedBy String? // userId админа
+  createdAt DateTime    @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+}
+
+// ===========================================================================
+// MARKETING
+// ===========================================================================
+
+enum CouponType {
+  PERCENT
+  FIXED // фикс. сумма в копейках
+}
+
+model Coupon {
+  id            String     @id @default(cuid())
+  code          String     @unique
+  type          CouponType
+  value         Int // % или копейки
+  minOrderTotal Int        @default(0)
+  maxDiscount   Int? // потолок для PERCENT
+  usageLimit    Int?
+  usageCount    Int        @default(0)
+  perUserLimit  Int?
+  validFrom     DateTime?
+  validTo       DateTime?
+  isActive      Boolean    @default(true)
+  description   String?
+
+  orders Order[]
+}
+
+model Review {
+  id              String   @id @default(cuid())
+  productId       String
+  userId          String?
+  authorName      String
+  rating          Int // 1-5
+  title           String?
+  content         String   @db.Text
+  isApproved      Boolean  @default(false)
+  // Set to true on submit when the user has at least one OrderItem for this
+  // product in a `DELIVERED` or `REFUNDED` order. Surfaced in the UI as a
+  // "Покупатель" badge next to the author — Wildberries / Ozon convention.
+  isVerifiedBuyer Boolean  @default(false)
+  createdAt       DateTime @default(now())
+
+  product Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user    User?         @relation(fields: [userId], references: [id])
+  images  ReviewImage[]
+
+  @@unique([userId, productId])
+  @@index([productId])
+}
+
+model ReviewImage {
+  id        String   @id @default(cuid())
+  reviewId  String
+  // Object storage keys — full size + thumbnail. We store keys (not full URLs)
+  // so the bucket / CDN domain can change without a data migration.
+  fullKey   String
+  thumbKey  String
+  width     Int?
+  height    Int?
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  review Review @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+
+  @@index([reviewId])
+}
+
+model WishlistItem {
+  id               String    @id @default(cuid())
+  userId           String
+  productId        String
+  // Email me when item gets back in stock (after isAvailable=true).
+  notifyOnStock    Boolean   @default(false)
+  // Email me when basePrice drops below this snapshot price.
+  notifyPriceBelow Int?
+  notifiedAt       DateTime?
+  createdAt        DateTime  @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId])
+  @@index([userId])
+}
+
+// ===========================================================================
+// SETTINGS / CMS
+// ===========================================================================
+
+// In-app notification inbox. A row is created alongside transactional emails
+// (order confirmation, status change, stock/price alert) so the user can read
+// what happened in the dashboard even if they lost the email.
+enum NotificationType {
+  ORDER // confirmation / status change
+  STOCK_ALERT // wishlist item back in stock
+  PRICE_ALERT // wishlist item price drop
+  PROMO // marketing
+  SYSTEM // password change, security event, etc.
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  type      NotificationType
+  title     String
+  body      String
+  link      String?
+  read      Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, read, createdAt])
+}
+
+model Setting {
+  key       String   @id
+  value     String   @db.Text
+  updatedAt DateTime @updatedAt
+}
+
+model Page {
+  id              String   @id @default(cuid())
+  slug            String   @unique
+  title           String
+  content         String   @db.Text
+  metaTitle       String?
+  metaDescription String?
+  isPublished     Boolean  @default(true)
+  updatedAt       DateTime @updatedAt
+}
+
+// ===========================================================================
+// SUPPORT (built-in chat / ticket system, replaces external Tawk/Jivo)
+// ===========================================================================
+
+enum SupportStatus {
+  OPEN // ждёт ответа админа
+  PENDING // в работе
+  RESOLVED // решён, можно переоткрыть
+  CLOSED // закрыт окончательно
+}
+
+enum SupportPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum SupportRole {
+  CUSTOMER
+  ADMIN
+  SYSTEM
+}
+
+model SupportTicketCounter {
+  year       Int @id
+  lastNumber Int @default(0)
+}
+
+model SupportTicket {
+  id               String          @id @default(cuid())
+  number           String          @unique // SUP-2026-00001
+  userId           String?
+  guestEmail       String?
+  guestName        String?
+  subject          String
+  status           SupportStatus   @default(OPEN)
+  priority         SupportPriority @default(NORMAL)
+  unreadByCustomer Int             @default(0)
+  unreadByAdmin    Int             @default(1)
+  lastMessageAt    DateTime        @default(now())
+  orderId          String?
+  assignedToId     String?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  resolvedAt       DateTime?
+  closedAt         DateTime?
+
+  user       User?            @relation("SupportCustomer", fields: [userId], references: [id], onDelete: SetNull)
+  assignedTo User?            @relation("SupportAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  order      Order?           @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  messages   SupportMessage[]
+
+  @@index([userId])
+  @@index([status, lastMessageAt])
+  @@index([assignedToId])
+  @@index([lastMessageAt])
+}
+
+model SupportMessage {
+  id             String      @id @default(cuid())
+  ticketId       String
+  authorId       String?
+  role           SupportRole
+  body           String      @db.Text
+  attachmentUrls String[]    @default([])
+  readByOther    DateTime? // when the opposite side read this
+  telegramMsgId  String? // when relayed via Telegram bot
+  createdAt      DateTime    @default(now())
+
+  ticket SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  author User?         @relation("SupportAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([ticketId, createdAt])
+}
+
+model CannedResponse {
+  id        String   @id @default(cuid())
+  label     String
+  body      String   @db.Text
+  slot      Int?     @unique // 1-9 keyboard shortcut
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+  updatedAt DateTime @updatedAt
+}

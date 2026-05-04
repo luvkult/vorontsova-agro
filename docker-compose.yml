@@ -1,0 +1,36 @@
+name: alex-shop
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: alex-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: alex
+      POSTGRES_PASSWORD: alex_dev_password
+      POSTGRES_DB: alex_shop
+      TZ: Asia/Vladivostok
+      PGTZ: Asia/Vladivostok
+    ports:
+      - "5433:5432"
+    volumes:
+      - alex_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U alex -d alex_shop"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  adminer:
+    image: adminer:5
+    container_name: alex-adminer
+    restart: unless-stopped
+    ports:
+      - "8081:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  alex_postgres_data:
+    name: alex_postgres_data

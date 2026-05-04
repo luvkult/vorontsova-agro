@@ -1,26 +1,510 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@custom-variant dark (&:is(.dark *));
+
+/* Touch-only variant. Tailwind v4 already gates `hover:` to
+   `@media (hover: hover) and (pointer: fine)` so on touch devices the hover
+   styles never fire — but `active:` does fire on a desktop mouse click. We
+   never want a press-scale on desktop; mouse cursor + transition is the
+   correct affordance there. The `touch:active:foo` variant compiles to
+   `@media (hover: none) { *:active { ...foo } }`. Apply pattern: hover
+   stays `hover:foo`, press feedback becomes `touch:active:foo`. */
+@custom-variant touch (@media (hover: none));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+
+  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-unbounded), var(--font-manrope), ui-sans-serif,
+    sans-serif;
   --font-mono: var(--font-geist-mono);
+
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+
+  /* Бренд: Воронцова Агро */
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-muted: var(--brand-muted);
+  --color-ochre: var(--ochre);
+  --color-ochre-foreground: var(--ochre-foreground);
+  --color-cream: var(--cream);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/* ───────────────────────────────────────────────────────────────────────
+   Design tokens — single source of truth for spacing, motion and
+   elevation. Inspired by Vercel/Stripe/Apple. Use these via Tailwind
+   arbitrary values (e.g. `py-[var(--section-py)]`) or via the helper
+   utility classes defined further below.
+   ─────────────────────────────────────────────────────────────────── */
+:root {
+  /* Vertical rhythm for full-width page sections. */
+  --section-py: 2.5rem;        /* 40 — tight section (mobile / dense) */
+  --section-py-md: 3.5rem;     /* 56 — default section */
+  --section-py-lg: 5rem;       /* 80 — hero / spacious */
+
+  /* Vertical spacing between blocks inside a column or card. */
+  --stack-xs: 0.5rem;          /* 8 — adjacent text + meta */
+  --stack-sm: 0.75rem;         /* 12 — fine-grained groups */
+  --stack-md: 1.25rem;         /* 20 — default for prose, forms */
+  --stack-lg: 1.75rem;         /* 28 — between large sections of a column */
+  --stack-xl: 2.5rem;          /* 40 — between major panels */
+
+  /* Gap between grid columns or cards. */
+  --gap-tight: 0.75rem;        /* 12 */
+  --gap-default: 1.5rem;       /* 24 — cards in a grid */
+  --gap-loose: 2rem;           /* 32 — main page split (PDP, contacts) */
+
+  /* Container side padding (matches `.container-page`). */
+  --container-px: 1rem;        /* mobile */
+  --container-px-md: 1.5rem;
+  --container-px-lg: 2rem;
+
+  /* Sticky offsets — keep right rail clear of the header. */
+  --sticky-top: 5.5rem;        /* 88 — header (40 logo + paddings + sub-nav) */
+
+  /* Visual viewport caps for hero media (PDP gallery, lightbox). */
+  --media-max-h: 70vh;
+  --media-max-h-mobile: 60vh;
+
+  /* Motion. */
+  --motion-fast: 150ms;
+  --motion-base: 200ms;
+  --motion-slow: 300ms;
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Fluid typography — smoothly scales between mobile and desktop. Used for
+     hero/h1/h2; smaller text remains stepwise via Tailwind variants.
+     Tuned to match the previous stepwise scale endpoints (text-3xl mobile →
+     text-5xl desktop) so the layout reads at the same density. */
+  --text-hero: clamp(1.875rem, 2.8vw + 0.75rem, 3rem);    /* 30 → 48 */
+  --text-h1:   clamp(1.5rem, 2vw + 0.75rem, 2.25rem);     /* 24 → 36 */
+  --text-h2:   clamp(1.25rem, 1.4vw + 0.625rem, 1.75rem); /* 20 → 28 */
+
+  /* Touch targets — 44px mobile (Apple HIG), 40px desktop. */
+  --tap-target:    2.75rem;
+  --tap-target-lg: 2.5rem;
+
+  /* Bottom sticky CTA drawer height for PDP / cart on mobile. */
+  --mobile-cta-h:  4rem;
+}
+
+:root {
+  /* ── Бренд ─────────────────────────────────────────── */
+  --brand: #1f3d2b;             /* глубокий лесной зелёный */
+  --brand-foreground: #faf8f4;
+  --brand-muted: #2c5c40;
+  --ochre: #c8a81b;             /* mid-stop of gold accent gradient */
+  --ochre-foreground: #1a1a1a;
+  --cream: #faf8f4;             /* кремовый фон */
+
+  /* ── shadcn semantic ──────────────────────────────── */
+  --background: #faf8f4;        /* cream */
+  --foreground: #1a1a1a;        /* charcoal */
+
+  --card: #ffffff;
+  --card-foreground: #1a1a1a;
+
+  --popover: #ffffff;
+  --popover-foreground: #1a1a1a;
+
+  --primary: #1f3d2b;
+  --primary-foreground: #faf8f4;
+
+  --secondary: #efece4;
+  --secondary-foreground: #1a1a1a;
+
+  --muted: #f1eee5;
+  --muted-foreground: #6b6b65;
+
+  --accent: #c8902c;
+  --accent-foreground: #1a1a1a;
+
+  --destructive: oklch(0.55 0.22 27);
+  --success: #2c5c40;
+  --warning: #c8902c;
+
+  --border: #e3ddd0;
+  --input: #e3ddd0;
+  --ring: rgba(31, 61, 43, 0.4);
+
+  --chart-1: #1f3d2b;
+  --chart-2: #c8902c;
+  --chart-3: #2c5c40;
+  --chart-4: #6b6b65;
+  --chart-5: #b59e6b;
+
+  --radius: 0.625rem;
+
+  --sidebar: #ffffff;
+  --sidebar-foreground: #1a1a1a;
+  --sidebar-primary: #1f3d2b;
+  --sidebar-primary-foreground: #faf8f4;
+  --sidebar-accent: #f1eee5;
+  --sidebar-accent-foreground: #1a1a1a;
+  --sidebar-border: #e3ddd0;
+  --sidebar-ring: rgba(31, 61, 43, 0.4);
+}
+
+.dark {
+  --brand: #2c5c40;
+  --brand-foreground: #faf8f4;
+  --brand-muted: #1f3d2b;
+  --ochre: #e1c53e;
+  --ochre-foreground: #0e0e0e;
+  --cream: #1a1a1a;
+
+  --background: #0f1411;
+  --foreground: #f1eee5;
+
+  --card: #161c18;
+  --card-foreground: #f1eee5;
+
+  --popover: #161c18;
+  --popover-foreground: #f1eee5;
+
+  --primary: #d4a04c;
+  --primary-foreground: #0e0e0e;
+
+  --secondary: #1f2a23;
+  --secondary-foreground: #f1eee5;
+
+  --muted: #1c2520;
+  --muted-foreground: #a8a496;
+
+  --accent: #d4a04c;
+  --accent-foreground: #0e0e0e;
+
+  --destructive: oklch(0.7 0.19 22);
+
+  --border: rgba(255, 255, 255, 0.08);
+  --input: rgba(255, 255, 255, 0.12);
+  --ring: rgba(212, 160, 76, 0.4);
+
+  --sidebar: #0f1411;
+  --sidebar-foreground: #f1eee5;
+  --sidebar-primary: #d4a04c;
+  --sidebar-primary-foreground: #0e0e0e;
+  --sidebar-accent: #1c2520;
+  --sidebar-accent-foreground: #f1eee5;
+  --sidebar-border: rgba(255, 255, 255, 0.08);
+  --sidebar-ring: rgba(212, 160, 76, 0.4);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    /* Framer Motion useScroll проверяет position у scrolling-контейнера
+       (в standards mode это <html>); без relative летят warnings. */
+    position: relative;
+    @apply font-sans antialiased;
+    font-feature-settings: "ss01", "cv01", "cv11";
+  }
+  body {
+    position: relative;
+    @apply bg-background text-foreground;
+  }
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-heading);
+    letter-spacing: -0.01em;
+  }
+  /* Чтобы иконки lucide стандартно ровно стояли */
+  svg {
+    flex-shrink: 0;
+  }
+
+  /* Site-wide smooth transitions for interactive surfaces. NOTE: <a> is
+     intentionally excluded — anchors often need bespoke `transition-opacity`,
+     `transition-transform` etc. set via Tailwind utilities; the shorthand
+     here would override `transition-property` and break those. */
+  button,
+  [role="button"],
+  input,
+  textarea,
+  select {
+    transition:
+      background-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* Tailwind v4 preflight defaults `<button>` to `cursor: default`. Restore the
+     browser-native pointer cursor on every interactive element so users get a
+     consistent click affordance across the app. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  a,
+  label[for],
+  summary {
+    cursor: pointer;
+  }
+  button:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  /* Плавный скроллбар-стиль */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(0, 0, 0, 0.15);
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(0, 0, 0, 0.3);
+    background-clip: padding-box;
+  }
+
+  /* Лучше выделение текста в брендовых цветах */
+  ::selection {
+    background-color: var(--ochre);
+    color: var(--ochre-foreground);
+  }
+
+  /* Уважаем prefers-reduced-motion для пользователей с чувствительностью к анимациям */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer utilities {
+  .container-page {
+    @apply mx-auto w-full max-w-7xl px-4 md:px-6 lg:px-8;
+  }
+  .heading-eyebrow {
+    @apply text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground;
+  }
+
+  /* Unified card hover — applies to any clickable card surface (product card,
+     catalog category, recently viewed, dashboard tile). Tailwind v4 already
+     gates `hover:` to `@media (hover: hover) and (pointer: fine)`, so on
+     touch the hover styles never fire (no sticky hover bug). The
+     `touch:active:` variant scopes the press feedback to touch devices
+     only — desktop click never gets a scale jiggle. */
+  .card-hover {
+    @apply transition-all duration-300 ease-out
+           hover:-translate-y-0.5 hover:shadow-lg hover:border-foreground/15
+           touch:active:scale-[0.99] touch:active:transition-[transform] touch:active:duration-100;
+  }
+
+  /* Animated aurora-style brand background — shimmering green gradient.
+     Uses `background-image` longhand (not the shorthand) so it composes
+     correctly with `bg-brand` (background-color) without clobbering it.
+     Animation on `background-position` is GPU-composited — minimal cost.
+     Pattern: Stripe / Vercel / Apple Music hero gradients. */
+  .bg-brand-aurora {
+    background-image: linear-gradient(
+      135deg,
+      #1a3625 0%,
+      #1f3d2b 30%,
+      #214732 50%,
+      #1f3d2b 70%,
+      #1a3625 100%
+    );
+    background-size: 260% 260%;
+    background-repeat: no-repeat;
+    animation: brand-aurora 26s ease-in-out infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bg-brand-aurora {
+      animation: none;
+    }
+  }
+
+  /* Same look as `card-hover` but without the `translate` — for cards inside
+     framer-motion AnimatePresence where CSS hover transform fights framer's
+     inline `transform` during exit animation, causing visual jerks. Press
+     feedback is also touch-only. */
+  .card-hover-static {
+    @apply transition-[box-shadow,border-color] duration-300 ease-out
+           hover:shadow-lg hover:border-foreground/15
+           touch:active:scale-[0.995] touch:active:transition-[transform] touch:active:duration-100;
+  }
+
+  /* Hide on touch / no-hover devices. Use for decorative hover-only flourishes
+     (zoom, parallax, hover-pop badges). */
+  .hover-only {
+    display: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .hover-only {
+      display: revert;
+    }
+  }
+
+  /* Brand gold accent: replaces the dull flat yellow with a dimensional gradient
+     used everywhere the ochre/amber accent appears (CTA buttons, badges,
+     counters). Apply via `bg-ochre` (override) for surfaces; `text-gold-gradient`
+     for large accent text where bg-clip is appropriate. */
+  .bg-ochre {
+    background: linear-gradient(
+      169deg,
+      #e1c53e -0.04%,
+      #c8a81b 103.98%,
+      #bb9a0d 207.99%
+    );
+  }
+  .text-gold-gradient {
+    background: linear-gradient(
+      169deg,
+      #e1c53e -0.04%,
+      #c8a81b 103.98%,
+      #bb9a0d 207.99%
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  /* text-wrap: balance/pretty — поддерживается Chromium 114+ / FF 121+;
+     оборачиваем в @supports, чтобы старые движки не парсили его и не
+     ругались в консоли «Потерянное объявление». */
+  @supports (text-wrap: balance) {
+    .text-balance {
+      text-wrap: balance;
+    }
+  }
+  @supports (text-wrap: pretty) {
+    .text-pretty {
+      text-wrap: pretty;
+    }
+  }
 }
+
+/* Native View Transitions — Chromium 125+. Wrapped in @supports so FF/Safari
+   silently ignore the unknown at-rule + pseudo-elements without devtools
+   warnings. */
+@supports (view-transition-name: none) {
+  @view-transition {
+    navigation: auto;
+  }
+
+  ::view-transition-old(root) {
+    animation: 200ms cubic-bezier(0.22, 1, 0.36, 1) both fade-out;
+  }
+  ::view-transition-new(root) {
+    animation: 320ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both fade-in;
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes brand-aurora {
+  0% {
+    background-position: 35% 40%;
+  }
+  50% {
+    background-position: 65% 60%;
+  }
+  100% {
+    background-position: 35% 40%;
+  }
+}
+
+/* Toaster anchors at bottom-right; the chat FAB also lives there. We offset
+   toasts horizontally past the FAB so they never sit on top of it. Width
+   shrinks on mobile to fit the remaining gutter. */
+[data-sonner-toaster] {
+  --width: calc(100vw - 6rem - 0.75rem);
+}
+[data-sonner-toaster][data-x-position="right"] {
+  --offset-right: 5rem;
+}
+@media (min-width: 640px) {
+  [data-sonner-toaster] {
+    --width: 380px;
+  }
+  [data-sonner-toaster][data-x-position="right"] {
+    --offset-right: 6rem;
+  }
+}
+[data-sonner-toaster] [data-sonner-toast] [data-icon] {
+  display: none !important;
+}
+@media (max-width: 639px) {
+  [data-sonner-toaster] [data-sonner-toast] {
+    flex-wrap: wrap !important;
+  }
+  [data-sonner-toaster] [data-sonner-toast] [data-content] {
+    flex: 1 1 100% !important;
+    min-width: 0 !important;
+  }
+  [data-sonner-toaster] [data-sonner-toast] [data-button] {
+    margin: 0 auto 0 0 !important;
+    align-self: flex-start !important;
+  }
+}
+

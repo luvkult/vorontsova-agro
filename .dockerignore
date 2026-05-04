@@ -1,0 +1,39 @@
+# Build output / caches — regenerated inside the image.
+.next
+node_modules
+out
+
+# Local env / secrets — pass through `--env-file` or compose env_file.
+.env
+.env.local
+.env.*.local
+
+# Dev-only data and scripts.
+data/
+*.log
+*.tsbuildinfo
+coverage
+.playwright/
+test-results/
+
+# VCS + editor.
+.git
+.gitignore
+.github
+.vscode
+.idea
+.cursor
+.claude
+*.swp
+.DS_Store
+
+# Storybook / docs / md not needed at runtime.
+docs/
+*.md
+!README.md
+README-DOCKER.md
+
+# Docker meta itself.
+Dockerfile
+.dockerignore
+docker-compose*.yml

@@ -1,0 +1,48 @@
+export const SITE = {
+  name: "Воронцова Агро",
+  legalName: "ИП Воронцова Мария Сергеевна",
+  inn: "252600398698",
+  ogrnip: "322253600068087",
+  city: "Владивосток",
+  region: "Приморский край",
+  address: "г. Владивосток, ул. Светланская, 83 (офис и склад)",
+  legalAddress: "Приморский край, Пожарский р-н, пос. Лучегорск",
+  phone: "+7 (423) 200-30-40",
+  email: "shop@vorontsova-agro.ru",
+  workingHours: "Пн-Пт 9:00-19:00, Сб 10:00-16:00",
+  deliveryRegions:
+    "Владивосток · Уссурийск · Находка · Артём · Спасск-Дальний · Лучегорск · Бикин · Хабаровск",
+  description:
+    "Интернет-магазин садового и сельхозинструмента ИП Воронцова М.С. Доставка по всему Дальнему Востоку — от Владивостока до Хабаровска.",
+  url: "https://vorontsova-agro.ru",
+  freeDeliveryFrom: 5_000_00, // kopecks (5 000 RUB)
+  deliveryFlatRub: 390, // own-courier flat rate (RUB)
+  // Public asset URLs used in transactional emails. Resolved via env at
+  // runtime so localhost dev and production point to the right host.
+  brandLogoUrl: "/brand/logo.png",
+  brandColors: {
+    cream: "#faf8f4",
+    brand: "#1f3d2b",
+    brandDark: "#1a3625",
+    ochre: "#c8902c",
+    foreground: "#1a1a1a",
+    muted: "#6b6b65",
+    border: "#e3ddd0",
+  },
+} as const;
+
+export const NAV = {
+  // Sub-nav for the desktop header. «Каталог» is intentionally NOT here —
+  // it's already the primary CTA (green pill) one row above.
+  primary: [
+    { href: "/about", label: "О магазине" },
+    { href: "/delivery", label: "Доставка" },
+    { href: "/warranty", label: "Гарантия" },
+    { href: "/contacts", label: "Контакты" },
+  ],
+  legal: [
+    { href: "/privacy", label: "Политика конфиденциальности" },
+    { href: "/offer", label: "Публичная оферта" },
+    { href: "/warranty", label: "Возврат и обмен" },
+  ],
+} as const;
