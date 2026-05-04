@@ -374,7 +374,7 @@ async function seedCountriesCities() {
     { slug: "severobaikalsk", name: "Северобайкальск", region: "Республика Бурятия", hasPickup: false, cdekCode: null, lat: 55.638, lng: 109.337, isFarEast: true, isPopular: false, population: 23000 },
 
     // Забайкальский край (входит в ДВФО с 2018)
-    { slug: "chita", name: "Чита", region: "Забайкальский край", hasPickup: false, cdekCode: 73, lat: 52.034, lng: 113.499, isFarEast: true, isPopular: true, population: 339000 },
+    { slug: "chita", name: "Чита", region: "Забайкальский край", hasPickup: false, cdekCode: 1009, lat: 52.034, lng: 113.499, isFarEast: true, isPopular: true, population: 339000 },
     { slug: "krasnokamensk", name: "Краснокаменск", region: "Забайкальский край", hasPickup: false, cdekCode: null, lat: 50.097, lng: 118.039, isFarEast: true, isPopular: false, population: 50000 },
     { slug: "borzya", name: "Борзя", region: "Забайкальский край", hasPickup: false, cdekCode: null, lat: 50.388, lng: 116.515, isFarEast: true, isPopular: false, population: 27000 },
   ];
