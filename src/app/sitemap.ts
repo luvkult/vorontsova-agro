@@ -9,16 +9,24 @@ export const revalidate = 86400;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = SITE.url;
-  const [products, categories] = await Promise.all([
-    db.product.findMany({
-      where: { isActive: true, deletedAt: null },
-      select: { slug: true, updatedAt: true },
-    }),
-    db.category.findMany({
-      where: { isActive: true },
-      select: { slug: true, updatedAt: true },
-    }),
-  ]);
+  // Build-time prerender runs before the runtime DB exists; ISR refresh
+  // at request time will populate product/category entries on first hit.
+  let products: { slug: string; updatedAt: Date }[] = [];
+  let categories: { slug: string; updatedAt: Date }[] = [];
+  try {
+    [products, categories] = await Promise.all([
+      db.product.findMany({
+        where: { isActive: true, deletedAt: null },
+        select: { slug: true, updatedAt: true },
+      }),
+      db.category.findMany({
+        where: { isActive: true },
+        select: { slug: true, updatedAt: true },
+      }),
+    ]);
+  } catch {
+    // Swallow — return static pages only.
+  }
 
   const staticPages: MetadataRoute.Sitemap = [
     { url: `${base}/`, priority: 1, changeFrequency: "daily" },
