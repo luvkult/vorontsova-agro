@@ -73,7 +73,7 @@ services:
       DIRECT_URL: postgresql://${POSTGRES_USER:-alex}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-alex_shop}?schema=public
     command: >
       sh -c "
-        npx prisma db push --skip-generate &&
+        npx prisma db push &&
         npx tsx scripts/reseed-cities.ts &&
         npx tsx scripts/reseed-pickup-points.ts &&
         npx prisma db seed
