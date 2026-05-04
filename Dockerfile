@@ -30,6 +30,11 @@ COPY . .
 RUN npx prisma generate
 
 ENV NEXT_TELEMETRY_DISABLED=1
+# Next.js page-data collection instantiates Prisma client during build;
+# real DATABASE_URL comes from .env at runtime. Placeholder must be a
+# syntactically valid postgres URL — Prisma parses but doesn't connect.
+ENV DATABASE_URL=postgresql://build:build@localhost:5432/build?schema=public
+ENV DIRECT_URL=postgresql://build:build@localhost:5432/build?schema=public
 RUN npm run build
 
 # ─── 3. runner ──────────────────────────────────────────────────────────────
