@@ -31,7 +31,18 @@ test-results/
 docs/
 *.md
 !README.md
-README-DOCKER.md
+
+# AI-authored playbooks + photo source trees + diploma drafts — never
+# baked into the runtime image, even if they slipped past .gitignore.
+AGENTS.md
+CLAUDE.md
+MANUAL-TASKS.md
+MANUAL-TASKS-*.md
+PHOTO-SPEC.md
+PROD-READY-CHECKLIST.md
+TESTING.md
+photos/
+categories/
 
 # Docker meta itself.
 Dockerfile

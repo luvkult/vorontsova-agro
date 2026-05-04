@@ -64,6 +64,22 @@ CLAUDE.md
 .copilot-instructions.md
 .windsurfrules
 
+# AI-authored playbooks / TODO lists / drafts — the maintainer keeps these
+# locally; the repo only ships universal docs (README, TESTING).
+MANUAL-TASKS.md
+MANUAL-TASKS-*.md
+PHOTO-SPEC.md
+PROD-READY-CHECKLIST.md
+# Diploma papers (ПЗ / ТЗ / руководства по ГОСТ 19.x) — course deliverables,
+# not application code. Stay on the local FS.
+/docs
+
+# Source photo libraries imported into `public/products` and
+# `public/categories` via the seed scripts. ~85 MB combined; useless at
+# runtime once imported.
+/photos
+/categories
+
 # Local data / uploaded assets / generated PDFs that don't belong in VCS.
 /data
 /.tmp
