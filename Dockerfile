@@ -13,7 +13,9 @@ WORKDIR /app
 RUN apk add --no-cache libc6-compat
 
 COPY package.json package-lock.json* ./
-RUN npm ci --no-audit --no-fund
+# `@pbe/react-yandex-maps` peer-pins React 18; we ship React 19 (compatible).
+# `--legacy-peer-deps` lets npm install resolve as it would on npm 6.
+RUN npm ci --no-audit --no-fund --legacy-peer-deps
 
 # ─── 2. build ───────────────────────────────────────────────────────────────
 FROM node:22-alpine AS builder
