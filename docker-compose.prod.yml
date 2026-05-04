@@ -74,9 +74,9 @@ services:
     command: >
       sh -c "
         npx prisma db push &&
+        npx prisma db seed &&
         npx tsx scripts/reseed-cities.ts &&
-        npx tsx scripts/reseed-pickup-points.ts &&
-        npx prisma db seed
+        npx tsx scripts/reseed-pickup-points.ts
       "
 
 volumes:
