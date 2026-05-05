@@ -9,6 +9,13 @@ export default async function AccountLayout({
 }) {
   const session = await auth();
   if (!session?.user) redirect("/sign-in?next=/account");
+  // Admins / staff don't use the customer cabinet — their profile and
+  // settings live under /admin/account. Without this redirect the
+  // mobile "Профиль" tab dumps them on the customer screen with stats
+  // (orders count / spend) that are meaningless for staff accounts.
+  if (session.user.role === "ADMIN" || session.user.role === "STAFF") {
+    redirect("/admin/account");
+  }
 
   return (
     <div className="container-page py-8 md:py-12 lg:py-16 print:py-0">

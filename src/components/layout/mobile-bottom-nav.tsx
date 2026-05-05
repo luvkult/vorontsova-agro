@@ -44,7 +44,7 @@ export function MobileBottomNav() {
     ? [
         { href: "/", label: "Главная", icon: Home },
         { href: "/admin", label: "Админка", icon: ShieldCheck },
-        { href: "/account", label: "Профиль", icon: User2 },
+        { href: "/admin/account", label: "Профиль", icon: User2 },
       ]
     : TABS;
   const [mounted, setMounted] = useState(false);
