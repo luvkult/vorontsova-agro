@@ -14,6 +14,11 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
+import { useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { LogOut } from "lucide-react";
+import { toast } from "sonner";
+import { signOutAction } from "@/app/(auth)/actions";
 import { cn } from "@/lib/utils";
 
 type NavItem = { href: string; label: string; icon: LucideIcon };
@@ -40,8 +45,19 @@ function scrollToTop() {
 
 export function AdminNav({ adminName }: { adminName: string }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
   const isActive = (href: string) =>
     href === "/admin" ? pathname === href : pathname.startsWith(href);
+
+  function handleSignOut() {
+    startTransition(async () => {
+      await signOutAction();
+      toast.success("Вы вышли из админки");
+      router.push("/");
+      router.refresh();
+    });
+  }
 
   return (
     <aside className="min-w-0 overflow-x-clip print:hidden">
@@ -70,6 +86,16 @@ export function AdminNav({ adminName }: { adminName: string }) {
             {item.label}
           </Link>
         ))}
+        <div className="hidden h-px shrink-0 bg-border lg:my-2 lg:block lg:w-full" />
+        <button
+          type="button"
+          onClick={handleSignOut}
+          disabled={pending}
+          className="inline-flex h-11 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-full bg-secondary/60 px-4 text-sm font-medium text-foreground/80 transition-colors hover:bg-secondary hover:text-destructive disabled:opacity-60 lg:rounded-lg lg:bg-transparent lg:px-3"
+        >
+          <LogOut className="size-4 text-muted-foreground" />
+          {pending ? "Выход…" : "Выйти"}
+        </button>
       </nav>
       <p className="mt-3 hidden px-3 text-xs text-muted-foreground lg:block">
         Админ: {adminName}
