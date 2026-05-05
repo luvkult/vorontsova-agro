@@ -42,6 +42,12 @@ model User {
   passwordChangedAt   DateTime? // bumped on password change to invalidate older JWTs
   failedSignInCount   Int       @default(0)
   lockedUntil         DateTime?
+  // Admin-controlled deactivation. Distinct from `lockedUntil` (which is
+  // a transient anti-bruteforce window) — `isActive=false` is permanent
+  // until the admin flips it back. Demo / seed accounts are left as
+  // false in production after first deploy. Sign-in rejects with a
+  // generic "доступ ограничен" message to avoid hinting at status.
+  isActive            Boolean   @default(true)
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
 

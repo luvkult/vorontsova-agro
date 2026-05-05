@@ -80,6 +80,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             recoveryCodes: true,
             failedSignInCount: true,
             lockedUntil: true,
+            isActive: true,
           },
         });
         // Always run a bcrypt compare even when the user doesn't exist, so the
@@ -91,6 +92,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (!user || !user.passwordHash) {
           await bcrypt.compare(password, DUMMY_HASH);
           return null;
+        }
+
+        // Permanently deactivated by an admin — refuse before lockout
+        // checks so a stale rate-limit message can't hint at the status.
+        if (!user.isActive) {
+          throw new Error("ACCOUNT_DEACTIVATED");
         }
 
         // Lockout: after 10 failed attempts, deny sign-in for 15 minutes.

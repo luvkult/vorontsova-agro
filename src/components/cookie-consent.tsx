@@ -22,14 +22,11 @@ export function CookieConsent() {
   const accept = useConsent((s) => s.accept);
 
   const [hydrated, setHydrated] = useState(false);
-  const [delayed, setDelayed] = useState(false);
   useEffect(() => {
     setHydrated(true);
-    const t = setTimeout(() => setDelayed(true), 600);
-    return () => clearTimeout(t);
   }, []);
 
-  const visible = hydrated && delayed && shouldShow;
+  const visible = hydrated && shouldShow;
   const setCookieVisible = useBottomStack((s) => s.setCookieVisible);
   useEffect(() => {
     setCookieVisible(visible);

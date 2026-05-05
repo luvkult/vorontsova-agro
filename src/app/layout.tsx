@@ -17,6 +17,7 @@ import { YandexMetrica } from "@/components/analytics/yandex-metrica";
 import { AuthStatusSync } from "@/components/auth/auth-status-sync";
 import { WishlistHydrator } from "@/components/wishlist-hydrator";
 import { getSession } from "@/lib/auth-cached";
+import { getWishlistIds } from "@/lib/wishlist-cached";
 import "./globals.css";
 
 const manrope = Manrope({
@@ -96,14 +97,9 @@ export default async function RootLayout({
     .filter((c): c is typeof c & { slug: string } => c.slug !== null);
   // Hydrate client wishlist store so heart icons across product cards can
   // render their active state immediately on first paint (no flash, no fetch).
-  const wishlistIds = session?.user?.id
-    ? (
-        await db.wishlistItem.findMany({
-          where: { userId: session.user.id },
-          select: { productId: true },
-        })
-      ).map((w) => w.productId)
-    : [];
+  // Cached per-request so any page that re-reads the wishlist hits the same
+  // result instead of a second DB round-trip.
+  const wishlistIds = await getWishlistIds(session?.user?.id);
   return (
     <html
       lang="ru"

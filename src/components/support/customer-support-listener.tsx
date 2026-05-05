@@ -58,6 +58,7 @@ export function CustomerSupportListener() {
         if (open.unreadByCustomer > 0) {
           setUnread(open.unreadByCustomer);
         }
+        es?.close();
         es = new EventSource(`/api/support/tickets/${open.id}/stream`);
         es.onmessage = (e) => {
           let evt: StreamEvent;
@@ -94,10 +95,27 @@ export function CustomerSupportListener() {
       }
     }
 
+    // Mobile Safari evicts pages from bfcache when an EventSource is
+    // open — back-navigating then re-parses + re-fetches the whole page,
+    // making the back button feel slow. Closing on `pagehide` and
+    // re-opening on `pageshow.persisted` keeps the page eligible for
+    // bfcache without losing real-time chat updates.
+    const onHide = () => {
+      es?.close();
+      es = null;
+    };
+    const onShow = (e: PageTransitionEvent) => {
+      if (e.persisted) void start();
+    };
+    window.addEventListener("pagehide", onHide);
+    window.addEventListener("pageshow", onShow);
+
     void start();
     return () => {
       cancelled = true;
       es?.close();
+      window.removeEventListener("pagehide", onHide);
+      window.removeEventListener("pageshow", onShow);
     };
   }, [enabled, router, setUnread]);
 

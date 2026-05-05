@@ -28,17 +28,6 @@ export default function SignInPage() {
           Зарегистрироваться
         </Link>
       </p>
-      <div className="mt-6 rounded-xl bg-secondary/60 p-4 text-xs text-muted-foreground">
-        <p className="font-semibold text-foreground">Демо-аккаунты:</p>
-        <p className="mt-1">
-          <span className="font-mono">admin@vorontsova-agro.ru</span> /{" "}
-          <span className="font-mono">admin123</span> — администратор
-        </p>
-        <p>
-          <span className="font-mono">customer@example.com</span> /{" "}
-          <span className="font-mono">customer123</span> — клиент
-        </p>
-      </div>
     </>
   );
 }

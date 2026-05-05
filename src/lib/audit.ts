@@ -6,6 +6,7 @@ export type AuditEventType =
   | "signin.success"
   | "signin.fail"
   | "signin.locked"
+  | "signin.deactivated"
   | "signup"
   | "signout"
   | "password.changed"

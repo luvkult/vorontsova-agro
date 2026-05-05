@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { useCart, selectCount } from "@/lib/cart-store";
 import { useAuthStatus } from "@/lib/auth-status-store";
 import { useAuthModal } from "@/lib/auth-modal-store";
+import { prefetchAuthForms } from "@/lib/prefetch-auth";
 import { cn } from "@/lib/utils";
 
 type Tab = {
@@ -32,7 +33,15 @@ export function MobileBottomNav() {
   const pathname = usePathname();
   const cartCount = useCart(selectCount);
   const authed = useAuthStatus((s) => s.authed);
+  const role = useAuthStatus((s) => s.role);
   const openAuth = useAuthModal((s) => s.open);
+  const isStaff = role === "ADMIN" || role === "STAFF";
+  // Admins see the storefront for QA but cannot place orders — hide
+  // shopping-flow tabs (cart/wishlist) so they don't waste taps reaching
+  // a screen they're not allowed to use.
+  const tabs = isStaff
+    ? TABS.filter((t) => t.href !== "/cart" && t.href !== "/account/wishlist")
+    : TABS;
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
@@ -46,7 +55,7 @@ export function MobileBottomNav() {
       aria-label="Основная навигация"
     >
       <ul className="container-page flex h-16 items-center justify-between px-2">
-        {TABS.map((tab) => {
+        {tabs.map((tab) => {
           const active =
             pathname === tab.href ||
             (tab.href !== "/" && pathname.startsWith(tab.href));
@@ -78,6 +87,8 @@ export function MobileBottomNav() {
                 <button
                   type="button"
                   onClick={() => openAuth("sign-in")}
+                  onTouchStart={prefetchAuthForms}
+                  onMouseEnter={prefetchAuthForms}
                   className={cn("w-full", cellClass)}
                 >
                   {inner}

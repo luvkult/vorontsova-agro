@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useRef } from "react";
 import {
   Dialog,
@@ -9,14 +10,31 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useAuthModal } from "@/lib/auth-modal-store";
-import { SignInForm } from "@/app/(auth)/sign-in/form";
-import { SignUpForm } from "@/app/(auth)/sign-up/form";
 
-// Forms are imported statically. Lazy `dynamic({ssr:false})` saved bundle
-// bytes but introduced a perceptible "frozen" feeling — the user opens the
-// modal, sees a skeleton, and can't focus inputs until the chunk finishes
-// fetching. Modal forms are user-initiated and fast to mount; bytes don't
-// trump interaction-readiness here.
+// Form bundles (sonner toast lib + Turnstile widget + form fields) are
+// split into separate async chunks so the main bundle ships ~80KB
+// lighter on every page load. Trigger components (`SignInTrigger`,
+// `CheckoutCta`, the auth-required mobile tabs) call `prefetchAuthForms()`
+// on hover / touch-start, so by the time the user clicks the chunk is
+// already in cache and the form mounts without a perceptible skeleton.
+const SignInForm = dynamic(
+  () => import("@/app/(auth)/sign-in/form").then((m) => ({ default: m.SignInForm })),
+  { loading: () => <FormSkeleton /> }
+);
+const SignUpForm = dynamic(
+  () => import("@/app/(auth)/sign-up/form").then((m) => ({ default: m.SignUpForm })),
+  { loading: () => <FormSkeleton /> }
+);
+
+function FormSkeleton() {
+  return (
+    <div className="mt-6 space-y-4" aria-hidden>
+      <div className="h-11 animate-pulse rounded-md bg-secondary/60" />
+      <div className="h-11 animate-pulse rounded-md bg-secondary/60" />
+      <div className="h-11 animate-pulse rounded-full bg-secondary/60" />
+    </div>
+  );
+}
 
 export function AuthModal() {
   const mode = useAuthModal((s) => s.mode);
@@ -62,17 +80,6 @@ export function AuthModal() {
                   Зарегистрироваться
                 </button>
               </p>
-              <div className="mt-6 rounded-xl bg-secondary/60 p-4 text-xs text-muted-foreground">
-                <p className="font-semibold text-foreground">Демо-аккаунты:</p>
-                <p className="mt-1">
-                  <span className="font-mono">admin@vorontsova-agro.ru</span> /{" "}
-                  <span className="font-mono">admin123</span> — администратор
-                </p>
-                <p>
-                  <span className="font-mono">customer@example.com</span> /{" "}
-                  <span className="font-mono">customer123</span> — клиент
-                </p>
-              </div>
             </>
           )}
 

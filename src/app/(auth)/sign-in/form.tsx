@@ -39,10 +39,13 @@ export function SignInForm() {
     toast.success("С возвращением!", {
       description: "Вы успешно вошли в аккаунт.",
     });
-    const wasModalOpen = useAuthModal.getState().mode !== null;
+    const modal = useAuthModal.getState();
+    const wasModalOpen = modal.mode !== null;
     if (wasModalOpen) {
-      useAuthModal.getState().close();
-      router.refresh();
+      const next = modal.nextUrl;
+      modal.close();
+      if (next) router.push(safeNextPath(next));
+      else router.refresh();
     } else {
       router.push(safeNextPath(searchParams.get("next")));
     }

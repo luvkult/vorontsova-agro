@@ -15,6 +15,7 @@ import {
 } from "@/lib/cart-store";
 import { CartLineControl } from "@/components/cart/cart-line-control";
 import { PromoInput } from "./promo-input";
+import { CheckoutCta } from "./checkout-cta";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { formatPrice } from "@/lib/money";
 import { pluralize } from "@/lib/format";
@@ -317,12 +318,7 @@ export function CartView() {
             {formatPrice(total)}
           </motion.span>
         </div>
-        <Button
-          asChild
-          className="mt-5 h-12 w-full rounded-full bg-foreground text-background hover:bg-foreground/90"
-        >
-          <Link href="/checkout">Оформить заказ</Link>
-        </Button>
+        <CheckoutCta />
         <p className="mt-3 text-center text-xs text-muted-foreground">
           Принимаем ЮKassa, СБП, наличные при получении
         </p>

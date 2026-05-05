@@ -9,7 +9,15 @@ export const metadata = { title: "Оформление заказа" };
 
 export default async function CheckoutPage() {
   const session = await auth();
-  if (!session?.user?.id) redirect("/sign-in?next=/checkout");
+  // Guests are bounced back to /cart where the CTA opens the auth modal.
+  // Direct deep-links to /checkout are rare; we'd rather keep the user
+  // in the shopping flow than dump them on a standalone /sign-in page.
+  if (!session?.user?.id) redirect("/cart");
+  // Staff and admins place orders through the cashier flow, not the
+  // public checkout. Self-orders by admins distort sales analytics.
+  if (session.user.role === "ADMIN" || session.user.role === "STAFF") {
+    redirect("/");
+  }
 
   const [profile, savedAddresses] = await Promise.all([
     db.user.findUnique({

@@ -225,6 +225,14 @@ export async function signInAction(
           values: echo,
         };
       }
+      if (cause === "ACCOUNT_DEACTIVATED") {
+        await audit({ type: "signin.deactivated", meta: { email } });
+        return {
+          error:
+            "Доступ к этому аккаунту ограничен. Свяжитесь с поддержкой, если это ошибка.",
+          values: echo,
+        };
+      }
       if (cause === "ACCOUNT_LOCKED") {
         await audit({ type: "signin.locked", meta: { email } });
         return {

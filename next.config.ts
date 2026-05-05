@@ -29,6 +29,7 @@ const nextConfig: NextConfig = {
       "framer-motion",
       "@radix-ui/react-slot",
       "date-fns",
+      "sonner",
     ],
   },
 };

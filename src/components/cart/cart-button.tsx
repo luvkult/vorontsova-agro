@@ -5,11 +5,18 @@ import { ShoppingBag } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useCart, selectCount } from "@/lib/cart-store";
+import { useAuthStatus } from "@/lib/auth-status-store";
 
 export function CartButton() {
   const count = useCart(selectCount);
+  const role = useAuthStatus((s) => s.role);
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+
+  // Same rationale as SupportWidget: staff orders go through the cashier
+  // flow, not the public storefront. Hiding the cart icon prevents an
+  // admin from accidentally adding items to their own session.
+  if (role === "ADMIN" || role === "STAFF") return null;
 
   return (
     <Button
