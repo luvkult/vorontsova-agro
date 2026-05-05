@@ -19,7 +19,6 @@ const Toaster = ({ ...props }: ToasterProps) => {
       offset={16}
       mobileOffset={12}
       duration={4000}
-      closeButton
       swipeDirections={["right", "top"]}
       style={
         {
