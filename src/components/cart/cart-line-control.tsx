@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Minus, Plus, ShoppingBag } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { useAuthStatus } from "@/lib/auth-status-store";
 import {
   CART_LIMITS,
   selectItemQuantity,
@@ -38,6 +39,7 @@ export function CartLineControl({
 }: Props) {
   const router = useRouter();
   const pathname = usePathname();
+  const role = useAuthStatus((s) => s.role);
   const onCartPage = pathname === "/cart";
   const goToCart = onCartPage ? undefined : () => router.push("/cart");
   const quantity = useCart(selectItemQuantity(item.productId, item.variantId));
@@ -45,6 +47,13 @@ export function CartLineControl({
   const inc = useCart((s) => s.inc);
   const dec = useCart((s) => s.dec);
   const remove = useCart((s) => s.remove);
+  // Staff can browse the storefront for QA but every shopping action
+  // (add / inc / dec) is hidden — admin orders distort sales analytics
+  // and bypass the cashier flow. CartButton in the header and the
+  // /cart + /checkout pages are already guarded; this closes the last
+  // remaining entry points on PDP and product cards. Placed after every
+  // hook call so the React rules-of-hooks invariant holds.
+  if (role === "ADMIN" || role === "STAFF") return null;
 
   const inCart = quantity > 0;
   const cap = Math.min(item.maxStock ?? CART_LIMITS.MAX_QUANTITY_PER_ITEM, CART_LIMITS.MAX_QUANTITY_PER_ITEM);

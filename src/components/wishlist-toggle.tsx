@@ -27,10 +27,14 @@ export function WishlistToggle({
 }: Props) {
   const router = useRouter();
   const authed = useAuthStatus((s) => s.authed);
+  const role = useAuthStatus((s) => s.role);
   const openAuth = useAuthModal((s) => s.open);
   const isActive = useWishlist((s) => s.ids.has(productId));
   const setActive = useWishlist((s) => s.toggle);
   const [, startTransition] = useTransition();
+  // Staff don't shop on their own storefront — hide the heart for them
+  // alongside the cart controls so the catalog stays read-only for QA.
+  if (role === "ADMIN" || role === "STAFF") return null;
 
   function performToggle(next: boolean) {
     setActive(productId, next);

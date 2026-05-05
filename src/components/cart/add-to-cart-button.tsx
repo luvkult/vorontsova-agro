@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { ShoppingBag } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { useAuthStatus } from "@/lib/auth-status-store";
 import { useCart, type CartItem } from "@/lib/cart-store";
 import { notifyAddedToCart } from "@/lib/cart-toast";
 import { cn } from "@/lib/utils";
@@ -25,7 +26,9 @@ export function AddToCartButton({
   ...item
 }: Props) {
   const router = useRouter();
+  const role = useAuthStatus((s) => s.role);
   const add = useCart((s) => s.add);
+  if (role === "ADMIN" || role === "STAFF") return null;
   const sizes = {
     sm: "h-9 px-4 text-sm",
     lg: "h-12 px-7 text-base",

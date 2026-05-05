@@ -44,7 +44,6 @@ export function MobileBottomNav() {
     ? [
         { href: "/", label: "Главная", icon: Home },
         { href: "/admin", label: "Админка", icon: ShieldCheck },
-        { href: "/admin/account", label: "Профиль", icon: User2 },
       ]
     : TABS;
   const [mounted, setMounted] = useState(false);
@@ -69,7 +68,7 @@ export function MobileBottomNav() {
       className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden print:hidden"
       aria-label="Основная навигация"
     >
-      <ul className="container-page flex h-16 items-center justify-between px-2">
+      <ul className="container-page flex h-16 items-center justify-around px-2">
         {tabs.map((tab) => {
           const active =
             pathname === tab.href ||
