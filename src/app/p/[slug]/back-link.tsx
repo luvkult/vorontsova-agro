@@ -3,10 +3,11 @@
 import { ArrowLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 
-// Floating circular back-button overlaid on the gallery (Wildberries /
-// Avito pattern). The bottom tab bar is hidden on /p/* to leave room
-// for the sticky add-to-cart, so without this the only way back on
-// iOS standalone PWAs is the browser-chrome arrow — easy to miss.
+// Floating circular back-button anchored to the viewport — sits in the
+// bottom-left corner just above the sticky add-to-cart bar. Lives at
+// the same vertical zone as the user's thumb and the cart CTA, so the
+// "back" and "buy" choices are presented together (the WB / Avito
+// pattern). Hidden on md+ where the page already shows breadcrumbs.
 //
 // Falls back to /catalog/{category} when the history stack is empty
 // (deep links from search / push / direct URL).
@@ -19,12 +20,12 @@ export function ProductBackLink({ fallbackHref }: { fallbackHref: string }) {
         if (window.history.length > 1) router.back();
         else router.push(fallbackHref);
       }}
-      // Position inside the gallery wrapper (which is `relative`).
-      // top-3/left-3 with safe-area inset keeps it off the iOS notch.
-      className="absolute z-20 grid size-10 place-items-center rounded-full bg-background/85 text-foreground shadow-lg ring-1 ring-border backdrop-blur transition-colors hover:bg-background md:hidden"
+      // bottom = sticky CTA height (~4.5rem incl. its safe-area pb) +
+      // safe-area inset + a small gap so the button doesn't touch the
+      // CTA bar.
+      className="fixed left-3 z-50 grid size-11 place-items-center rounded-full bg-background/95 text-foreground shadow-xl ring-1 ring-border backdrop-blur transition-transform active:scale-95 md:hidden"
       style={{
-        top: "max(env(safe-area-inset-top), 0.75rem)",
-        left: "0.75rem",
+        bottom: "calc(env(safe-area-inset-bottom) + 4.75rem)",
       }}
       aria-label="Назад"
     >
