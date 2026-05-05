@@ -106,7 +106,12 @@ export default async function RootLayout({
       className={`${manrope.variable} ${unbounded.variable} ${geistMono.variable} h-full`}
       data-scroll-behavior="smooth"
     >
-      <body className="min-h-full bg-background text-foreground flex flex-col pb-16 md:pb-0">
+      {/* `pb` reserves room for the fixed mobile UI at the viewport
+          bottom — bottom-tab nav (h-16, pb-safe) on most routes, or the
+          sticky add-to-cart on /p/*. The taller of the two governs the
+          padding so the footer is never clipped, even on iPhones where
+          the home-indicator inset adds ~34px on top of the bar height. */}
+      <body className="min-h-full bg-background text-foreground flex flex-col pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0">
         <AuthStatusSync
           authed={!!session?.user}
           role={
