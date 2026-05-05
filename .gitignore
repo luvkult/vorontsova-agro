@@ -70,6 +70,7 @@ MANUAL-TASKS.md
 MANUAL-TASKS-*.md
 PHOTO-SPEC.md
 PROD-READY-CHECKLIST.md
+PRODUCT-OVERVIEW.txt
 # Diploma papers (ПЗ / ТЗ / руководства по ГОСТ 19.x) — course deliverables,
 # not application code. Stay on the local FS.
 /docs

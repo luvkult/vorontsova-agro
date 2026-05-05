@@ -10,7 +10,7 @@ export default function SignUpPage() {
         Регистрация
       </h1>
       <p className="mt-1 text-sm text-muted-foreground">
-        Создайте аккаунт — копите бонусы и отслеживайте заказы.
+        Создайте аккаунт — оформляйте заказы быстрее и следите за статусом доставки.
       </p>
       <SignUpForm />
       <p className="mt-6 text-center text-sm text-muted-foreground">

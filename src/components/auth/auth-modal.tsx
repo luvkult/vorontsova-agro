@@ -93,7 +93,7 @@ export function AuthModal() {
                 Регистрация
               </DialogTitle>
               <DialogDescription className="mt-1 text-sm">
-                Создайте аккаунт — копите бонусы и отслеживайте заказы.
+                Создайте аккаунт — оформляйте заказы быстрее и следите за статусом доставки.
               </DialogDescription>
               <SignUpForm />
               <p className="mt-6 text-center text-sm text-muted-foreground">

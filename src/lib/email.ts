@@ -364,7 +364,7 @@ export async function sendWelcomeEmail(to: string, recipientName: string) {
       body: `
         <p style="margin:0 0 14px;">
           Аккаунт создан — теперь можно отслеживать заказы, сохранять адреса
-          в избранное и копить бонусы.
+          и собирать понравившиеся товары в избранное.
         </p>
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:6px 0 18px;">
           <tr>
