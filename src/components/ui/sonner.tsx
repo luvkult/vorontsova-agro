@@ -9,10 +9,18 @@ const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
       theme={theme as ToasterProps["theme"]}
-      position="bottom-right"
-      offset={20}
-      mobileOffset={16}
-      swipeDirections={["right", "bottom"]}
+      // Top-right on every viewport. Bottom of mobile is already crowded
+      // (bottom-tab-bar, sticky product CTA, cookie banner, city pop-up,
+      // chat FAB) — toasts kept stacking on top of those and never
+      // got dismissed because the swipe gesture conflicted with the
+      // sticky elements. Top-right is the Wildberries / Amazon /
+      // Shopify default for the same reason.
+      position="top-right"
+      offset={16}
+      mobileOffset={12}
+      duration={4000}
+      closeButton
+      swipeDirections={["right", "top"]}
       style={
         {
           "--normal-bg": "var(--popover)",

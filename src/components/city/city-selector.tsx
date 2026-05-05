@@ -166,8 +166,16 @@ function Body({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Поиск города"
-            autoFocus
-            className="h-11 w-full rounded-full border border-border bg-background pl-10 pr-4 text-sm outline-none placeholder:text-foreground/50 focus:ring-2 focus:ring-brand/30"
+            // No autoFocus on mobile: iOS Safari pops the keyboard
+            // immediately and zooms the viewport when font-size < 16px,
+            // breaking the modal layout. WB / Ozon city pickers also
+            // show the chip cloud first and let the user opt into search
+            // by tapping the field. `inputMode="search"` swaps the on-
+            // screen keyboard's "return" key for the search variant.
+            inputMode="search"
+            // 16px (text-base) — at smaller sizes iOS Safari triggers a
+            // zoom-on-focus that the user has to manually undo.
+            className="h-11 w-full rounded-full border border-border bg-background pl-10 pr-4 text-base outline-none placeholder:text-foreground/50 focus:ring-2 focus:ring-brand/30 sm:text-sm"
           />
         </div>
       </div>

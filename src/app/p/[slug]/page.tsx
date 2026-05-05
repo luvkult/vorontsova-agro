@@ -32,6 +32,7 @@ import {
   TrackView,
 } from "@/components/recently-viewed";
 import { ProductGallery } from "./product-gallery";
+import { ProductBackLink } from "./back-link";
 import { ReviewForm } from "./review-form";
 import { StockNotify } from "./stock-notify";
 import { CartLineControl } from "@/components/cart/cart-line-control";
@@ -106,7 +107,8 @@ export default async function ProductPage({ params }: PDPProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <Breadcrumb>
+      <ProductBackLink fallbackHref={`/catalog/${product.category.slug}`} />
+      <Breadcrumb className="mt-1 md:mt-0">
         <BreadcrumbList>
           <BreadcrumbItem>
             <BreadcrumbLink href="/">Главная</BreadcrumbLink>
@@ -505,11 +507,11 @@ export default async function ProductPage({ params }: PDPProps) {
       />
       <RecentlyViewed excludeId={product.id} />
 
-      {/* Mobile sticky CTA (Wildberries/Ozon pattern). Hidden on md+ where the
-          CTA in the right rail is sticky enough. Adds bottom padding via the
-          parent layout's pb-16. */}
+      {/* Mobile sticky CTA (Wildberries/Ozon pattern). On PDP we hide
+          the bottom tab bar (see mobile-bottom-nav.tsx) so the CTA sits
+          flush at bottom-0 with safe-area padding for iOS home-indicator. */}
       {inStock && (
-        <div className="fixed inset-x-0 bottom-16 z-40 border-t border-border bg-card/95 px-4 py-3 backdrop-blur-md md:hidden">
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 px-4 pt-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] backdrop-blur-md md:hidden">
           <div className="flex items-center gap-3">
             <div className="min-w-0 flex-1">
               <p className="font-heading text-base font-bold leading-none tabular-nums">

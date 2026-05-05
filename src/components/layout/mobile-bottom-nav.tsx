@@ -45,6 +45,16 @@ export function MobileBottomNav() {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
+  // Routes where the bottom nav competes with a page-owned bottom UI:
+  // PDP gets a full-width sticky add-to-cart, /checkout owns its own
+  // primary CTA, /cart's "Оформить заказ" sits at the bottom of the
+  // page itself. WB / Ozon hide the tab bar on the same screens for
+  // the same reason — every pixel competing for thumb-reach matters.
+  const hideOn =
+    pathname.startsWith("/p/") ||
+    pathname.startsWith("/checkout");
+  if (hideOn) return null;
+
   return (
     <nav
       // `pb-[env(safe-area-inset-bottom)]` extends the nav onto iOS's
