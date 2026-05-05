@@ -107,8 +107,7 @@ export default async function ProductPage({ params }: PDPProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <ProductBackLink fallbackHref={`/catalog/${product.category.slug}`} />
-      <Breadcrumb className="mt-1 md:mt-0">
+      <Breadcrumb>
         <BreadcrumbList>
           <BreadcrumbItem>
             <BreadcrumbLink href="/">Главная</BreadcrumbLink>
@@ -139,8 +138,11 @@ export default async function ProductPage({ params }: PDPProps) {
       </Breadcrumb>
 
       <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:gap-14 lg:items-start">
-        {/* Gallery — 4:3 aspect to match catalog cards (PHOTO-SPEC.md). */}
-        <div className="lg:sticky lg:top-[var(--sticky-top)]">
+        {/* Gallery — 4:3 aspect to match catalog cards (PHOTO-SPEC.md).
+            Wrapper is `relative` so the floating mobile back button can
+            anchor to the gallery's top-left corner. */}
+        <div className="relative lg:sticky lg:top-[var(--sticky-top)]">
+          <ProductBackLink fallbackHref={`/catalog/${product.category.slug}`} />
           <ProductGallery
             images={product.images.map((img) => ({
               id: img.id,

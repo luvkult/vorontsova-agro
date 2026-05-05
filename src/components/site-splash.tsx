@@ -1,19 +1,28 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
-const FALLBACK_TIMEOUT_MS = 8000;
+const FALLBACK_TIMEOUT_MS = 3500;
 const READY_EVENT = "alex:hero-ready";
 
-// Hides on `alex:hero-ready` (dispatched after first 3D frame) or after timeout.
-// Lives in root layout — mounts once per full page load, persists across
-// client navigations, so no sessionStorage flag is needed.
+// Splash for the homepage 3D hero only. Other routes (PDP, catalog,
+// /cart, …) don't have a hero and were waiting on an event that never
+// fires — the splash hung around for the 8-second fallback on every
+// fresh load of those pages, which on mobile reads as "the site is
+// broken / the modal won't go away".
+//
+// Mounted once in root layout; persists across client navigations
+// (root layout doesn't re-render), so a homepage → PDP transition
+// doesn't re-show the splash.
 export function SiteSplash() {
-  const [visible, setVisible] = useState(true);
+  const pathname = usePathname();
+  const isHome = pathname === "/";
+  const [visible, setVisible] = useState(isHome);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (!isHome || typeof window === "undefined") return;
 
     let done = false;
     const finish = () => {
@@ -29,7 +38,9 @@ export function SiteSplash() {
       window.removeEventListener(READY_EVENT, finish);
       window.clearTimeout(fallback);
     };
-  }, []);
+  }, [isHome]);
+
+  if (!isHome) return null;
 
   return (
     <AnimatePresence>
