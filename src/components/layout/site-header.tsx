@@ -83,7 +83,7 @@ export async function SiteHeader() {
             the search bar full-width — mobile users reach notifications via
             account chip-rail (the Уведомления tab carries an unread badge). */}
         <div className="hidden items-center gap-2 md:flex">
-          {user && <NotificationsTrigger />}
+          {user && !isAdmin && <NotificationsTrigger />}
           {user ? (
             <UserMenu
               name={user.name}

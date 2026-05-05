@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BarChart3,
+  Bell,
   Box,
   FolderTree,
   Headphones,
@@ -25,6 +26,7 @@ type NavItem = { href: string; label: string; icon: LucideIcon };
 
 const NAV: NavItem[] = [
   { href: "/admin", label: "Дашборд", icon: BarChart3 },
+  { href: "/admin/notifications", label: "Уведомления", icon: Bell },
   { href: "/admin/orders", label: "Заказы", icon: ShoppingCart },
   { href: "/admin/products", label: "Товары", icon: Box },
   { href: "/admin/categories", label: "Категории", icon: FolderTree },
