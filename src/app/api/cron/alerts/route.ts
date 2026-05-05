@@ -2,8 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { sendStockAlert, sendPriceAlert } from "@/lib/email";
 import { ADMIN_CHANNEL, publish } from "@/lib/support";
-import { sendAdminMessage, isTelegramConfigured, escHtml } from "@/lib/telegram";
-import { SITE } from "@/lib/site";
 
 // Cron-driven scheduler for wishlist stock/price alerts.
 // Trigger options (whichever is available in the deployment):
@@ -105,22 +103,6 @@ async function runLowStockAdminAlerts(): Promise<number> {
     });
   }
 
-  // Single Telegram digest — safer for cron noise than one message per SKU.
-  if (isTelegramConfigured()) {
-    const lines = lowStock
-      .slice(0, 12)
-      .map(
-        (p) =>
-          `• <b>${escHtml(p.name)}</b> — ${p.stock} шт <a href="${SITE.url}/admin/products/${p.id}">открыть</a>`
-      );
-    const more =
-      lowStock.length > lines.length
-        ? `\n\n…и ещё ${lowStock.length - lines.length} товара(ов).`
-        : "";
-    await sendAdminMessage(
-      `📦 <b>Низкий остаток на складе</b>\n\n${lines.join("\n")}${more}`
-    );
-  }
   return lowStock.length;
 }
 

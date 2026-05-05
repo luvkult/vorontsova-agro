@@ -591,8 +591,7 @@ export async function createOrderAction(
   });
 
   // Real-time push to every admin/staff currently looking at /admin/*
-  // (cross-page listener picks this up and chimes). Telegram bot still
-  // covers offline admins.
+  // (cross-page listener picks this up and chimes).
   void publish(ADMIN_CHANNEL, {
     type: "order.created",
     order: {

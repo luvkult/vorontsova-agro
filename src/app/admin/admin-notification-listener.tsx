@@ -10,8 +10,8 @@ import { playNotificationSound } from "@/lib/notification-sound";
 // admin/layout so admins on /admin/orders, /admin/products, etc. also
 // get pinged when a new support ticket / customer reply arrives.
 //
-// Telegram bot covers offline/away push. This listener handles in-page
-// real-time so admins don't have to keep /admin/support open or refresh.
+// In-page real-time push so admins don't have to keep /admin/support
+// open or refresh. Persistent history lives at /admin/notifications.
 
 type StreamEvent =
   | { type: "ticket.created"; ticket: { id: string; number: string; subject: string } }

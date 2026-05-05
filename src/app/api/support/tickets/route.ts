@@ -5,8 +5,6 @@ import { db } from "@/lib/db";
 import { ADMIN_CHANNEL, nextTicketNumber, publish, signGuestToken } from "@/lib/support";
 import { audit } from "@/lib/audit";
 import { rateLimitWithCleanup } from "@/lib/rate-limit";
-import { sendAdminMessage, escHtml, isTelegramConfigured } from "@/lib/telegram";
-import { SITE } from "@/lib/site";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -154,25 +152,13 @@ export async function POST(req: NextRequest) {
       ? signGuestToken(ticket.id, guestEmailLower)
       : undefined;
 
-  // Notify admin: SSE + Telegram (optional).
+  // Admin push: real-time toast on /admin/* via SSE listener.
   publish(ADMIN_CHANNEL, { type: "ticket.created", ticket });
   await audit({
     type: "support.ticket.created",
     userId: session?.user?.id ?? null,
     meta: { ticketId: ticket.id, number },
   });
-
-  if (isTelegramConfigured()) {
-    const author = session?.user?.id
-      ? `<a href="${SITE.url}/admin/support/${ticket.id}">${escHtml(ticket.number)}</a> (клиент)`
-      : `<b>${escHtml(data.guestName || data.guestEmail || "Гость")}</b>`;
-    const subject = escHtml(ticket.subject);
-    const preview = escHtml(data.body.slice(0, 500));
-    const url = `${SITE.url}/admin/support/${ticket.id}`;
-    await sendAdminMessage(
-      `🆘 <b>Новый тикет</b>\n${author}\n<b>${subject}</b>\n\n${preview}\n\n<a href="${url}">Открыть в админке</a>`
-    );
-  }
 
   return NextResponse.json({ ticket, guestToken });
 }

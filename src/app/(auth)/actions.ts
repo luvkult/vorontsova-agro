@@ -13,8 +13,6 @@ import { generateToken, hashToken } from "@/lib/auth-tokens";
 import { sendPasswordReset, sendVerificationCode, sendWelcomeEmail } from "@/lib/email";
 import { createNotification } from "@/lib/notifications";
 import { ADMIN_CHANNEL, publish } from "@/lib/support";
-import { sendAdminMessage, escHtml, isTelegramConfigured } from "@/lib/telegram";
-import { SITE } from "@/lib/site";
 import { audit } from "@/lib/audit";
 import { verifyTurnstileToken } from "@/lib/turnstile";
 import { randomInt } from "node:crypto";
@@ -480,8 +478,7 @@ export async function confirmSignUpCodeAction(
     link: "/catalog",
   });
 
-  // Admin push: real-time toast on /admin/* via SSE + Telegram for
-  // away admins. Non-blocking.
+  // Admin push: real-time toast on /admin/* via SSE listener. Non-blocking.
   void publish(ADMIN_CHANNEL, {
     type: "user.signup",
     user: {
@@ -490,11 +487,6 @@ export async function confirmSignUpCodeAction(
       name: created.name ?? null,
     },
   });
-  if (isTelegramConfigured()) {
-    void sendAdminMessage(
-      `👤 <b>Новый клиент</b>\n${escHtml(created.name ?? "Без имени")} · ${escHtml(created.email)}\n\n<a href="${SITE.url}/admin/users">Открыть в админке</a>`
-    );
-  }
 
   // Auto sign-in. We need the plaintext password — bcrypt is one-way, so we
   // can't recover it from passwordHash. The form submits the email + we know

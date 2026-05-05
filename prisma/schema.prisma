@@ -910,7 +910,6 @@ model SupportMessage {
   body           String      @db.Text
   attachmentUrls String[]    @default([])
   readByOther    DateTime? // when the opposite side read this
-  telegramMsgId  String? // when relayed via Telegram bot
   createdAt      DateTime    @default(now())
 
   ticket SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)

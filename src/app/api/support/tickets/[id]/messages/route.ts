@@ -5,8 +5,6 @@ import { db } from "@/lib/db";
 import { ADMIN_CHANNEL, publish, ticketChannel, verifyGuestToken } from "@/lib/support";
 import { rateLimitWithCleanup } from "@/lib/rate-limit";
 import { audit } from "@/lib/audit";
-import { sendAdminMessage, escHtml, isTelegramConfigured } from "@/lib/telegram";
-import { SITE } from "@/lib/site";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -155,15 +153,6 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     userId: session?.user?.id ?? null,
     meta: { ticketId: id, role: "CUSTOMER" },
   });
-
-  if (isTelegramConfigured()) {
-    const url = `${SITE.url}/admin/support/${id}`;
-    const subject = escHtml(ticket.subject);
-    const preview = escHtml(data.body.slice(0, 500));
-    await sendAdminMessage(
-      `💬 <b>${escHtml(ticket.number)}</b> · ${subject}\n\n${preview}\n\n<a href="${url}">Ответить</a>`
-    );
-  }
 
   return NextResponse.json({ message });
 }
