@@ -59,7 +59,11 @@ export function AuthModal() {
         if (!next) close();
       }}
     >
-      <DialogContent className="max-w-md p-0 sm:max-w-md">
+      {/* No `max-w-md` on the base — that overrode the DialogContent
+          default `max-w-[calc(100%-2rem)]` and removed the 1rem side
+          padding on phones narrower than 28rem. Keep the cap only at
+          sm and up so mobile screens still breathe at the edges. */}
+      <DialogContent className="p-0 sm:max-w-md">
         <div className="p-6 md:p-8">
           {isSignIn && (
             <>
