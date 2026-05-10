@@ -209,6 +209,8 @@ export type CatalogFilters = {
   inStock?: boolean;
   query?: string; // free-text search across name / shortDesc / sku
   sort?: "popular" | "price-asc" | "price-desc" | "new" | "rating";
+  // Only items with a compareAtPrice (a discount) — used by /sale.
+  onSale?: boolean;
   page?: number;
   perPage?: number;
 };
@@ -258,6 +260,7 @@ export async function getCatalog(filters: CatalogFilters) {
           ],
         }
       : {}),
+    ...(filters.onSale ? { compareAtPrice: { not: null } } : {}),
   };
 
   const orderBy = (() => {

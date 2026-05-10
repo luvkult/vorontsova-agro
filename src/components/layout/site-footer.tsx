@@ -49,11 +49,6 @@ export function SiteFooter() {
               </Link>
             </li>
             <li>
-              <Link href="/brands" className="opacity-80 hover:opacity-100 hover:text-ochre">
-                Бренды
-              </Link>
-            </li>
-            <li>
               <Link href="/sale" className="opacity-80 hover:opacity-100 hover:text-ochre">
                 Скидки
               </Link>
