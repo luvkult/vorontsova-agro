@@ -31,6 +31,12 @@ const nextConfig: NextConfig = {
       "date-fns",
       "sonner",
     ],
+    // Stable encryption key so Server Action IDs survive a rebuild —
+    // otherwise a user with an open tab during deploy gets
+    // "Failed to find Server Action" on next form submit.
+    serverActions: {
+      allowedOrigins: ["vorontsova.renvix.net", "localhost:3000"],
+    },
   },
 };
 

@@ -159,11 +159,14 @@ export function SignUpForm() {
               rel="noopener noreferrer"
               className="underline-offset-2 hover:underline"
             >
-              политикой обработки ПДн
-            </a>{" "}
-            (152-ФЗ).<span className="text-destructive"> *</span>
+              политикой обработки персональных данных
+            </a>
+            .<span className="text-destructive"> *</span>
           </span>
         </label>
+        {state.fieldErrors?.consentPersonalData && (
+          <p className="text-xs text-destructive">{state.fieldErrors.consentPersonalData}</p>
+        )}
         <label className="flex cursor-pointer items-start gap-2.5 text-[11px] leading-snug text-muted-foreground">
           <input
             type="checkbox"

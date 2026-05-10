@@ -32,7 +32,9 @@ export type AuthState = {
       | "phone"
       | "totpToken"
       | "code"
-      | "recoveryCode",
+      | "recoveryCode"
+      | "consentPersonalData"
+      | "consentMarketing",
       string
     >
   >;
@@ -180,11 +182,16 @@ export async function signInAction(
     recoveryCode: formData.get("recoveryCode") ?? undefined,
   });
   if (!parsed.success) {
+    const fieldErrors = Object.fromEntries(
+      parsed.error.issues.map((i) => [String(i.path[0]), i.message])
+    );
+    const errorList = Object.values(fieldErrors).filter(Boolean);
     return {
-      error: "Проверьте корректность полей",
-      fieldErrors: Object.fromEntries(
-        parsed.error.issues.map((i) => [i.path[0], i.message])
-      ),
+      error:
+        errorList.length === 1
+          ? errorList[0]
+          : `Проверьте поля: ${errorList.join(" · ")}`,
+      fieldErrors,
       challengeRequired: needsChallenge,
       values: echo,
     };
@@ -307,13 +314,20 @@ export async function signUpAction(
     if (parsed.error.issues.some((i) => i.path[0] === "honeypot")) {
       return { error: "Не удалось создать аккаунт" };
     }
+    const fieldErrors = Object.fromEntries(
+      parsed.error.issues
+        .filter((i) => i.path[0] !== "honeypot")
+        .map((i) => [String(i.path[0]), i.message])
+    );
+    // Surface the actual reason in the top alert so a user with a bad
+    // field that doesn't have inline error rendering still sees what to fix.
+    const errorList = Object.values(fieldErrors).filter(Boolean);
     return {
-      error: "Проверьте корректность полей",
-      fieldErrors: Object.fromEntries(
-        parsed.error.issues
-          .filter((i) => i.path[0] !== "honeypot")
-          .map((i) => [i.path[0], i.message])
-      ),
+      error:
+        errorList.length === 1
+          ? errorList[0]
+          : `Проверьте поля: ${errorList.join(" · ")}`,
+      fieldErrors,
       values: echo,
     };
   }
