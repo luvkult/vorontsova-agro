@@ -13,6 +13,10 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
+      // server-only is a Next.js marker module that throws when imported on
+      // the client. In jsdom test env it's not bundled — alias it to a
+      // local empty stub so server-side libs (auth-tokens, cdek …) load.
+      "server-only": path.resolve(__dirname, "./vitest.server-only-stub.ts"),
     },
   },
 });

@@ -28,16 +28,22 @@ npx playwright test --ui   # playwright interactive runner
 - `vitest.setup.ts` — глобальные mocks (next/router, Resend, etc).
 - `playwright.config.ts` — Chromium / Firefox / WebKit, base URL = `http://localhost:3000`, авто-старт `npm run dev` через `webServer`.
 
-## Что покрыто (база)
+## Что покрыто
 
-### Unit (`src/**/*.test.ts`)
+### Unit (`src/**/*.test.ts`) — **33 теста, 6 файлов**
 - `format.test.ts` — `formatPrice`, `formatPhone`, `formatDateTime`
 - `money.test.ts` — `discountPercent`, currency math
 - `cart-store.test.ts` — Zustand: add/remove/quantity, coupon, persistence
 - `recovery-codes.test.ts` — 2FA backup codes (single-use, hash stability)
+- `auth-tokens.test.ts` — `generateToken`/`hashToken`: base64url plain, sha256-hex hash, determinism, no collisions
+- `cdek.test.ts` — `trackingUrlFor` (uuid vs cdekNumber preference, URL-encode), `CDEK_STATUS_TO_ORDER` mapping coverage, `TARIFF` constants
 
-### E2E (`e2e/*.spec.ts`)
+### E2E (`e2e/*.spec.ts`) — **5 файлов, 16+ tests**
 - `smoke.spec.ts` — homepage hero, catalog, product page, empty cart, sign-in form, /admin redirect
+- `auth.spec.ts` — sign-in fields, FZ-152 consent checkbox on sign-up, missing-consent error message, /account redirect
+- `catalog.spec.ts` — /sale + /new with FilterSidebar/sort, header search, brand filter on category page
+- `cart.spec.ts` — empty cart CTA, "В корзину" button on PDP, guest promo blocked, /checkout protected
+- `legal-seo.spec.ts` — robots.txt disallows admin/api, sitemap.xml has catalog URLs, /privacy renders, JSON-LD on home
 
 ## Что покрывать дальше (приоритет high → low)
 
