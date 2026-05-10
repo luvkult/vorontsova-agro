@@ -73,15 +73,18 @@ export async function SiteHeader() {
             </Link>
           </Button>
 
-          {/* Search visible at every breakpoint — always one tap on mobile. */}
-          <div className="flex-1 md:max-w-2xl">
+          {/* Search visible at every breakpoint — always one tap on mobile.
+              Admins lose cart + bell, so we let search grow without the
+              old max-width cap on desktop. */}
+          <div className={isAdmin ? "flex-1" : "flex-1 md:max-w-2xl"}>
             <SearchSuggest />
           </div>
         </div>
 
         {/* Desktop-only actions. Bell stays out of the mobile header to keep
             the search bar full-width — mobile users reach notifications via
-            account chip-rail (the Уведомления tab carries an unread badge). */}
+            account chip-rail (the Уведомления tab carries an unread badge).
+            Admins don't see cart — they don't shop on the storefront. */}
         <div className="hidden items-center gap-2 md:flex">
           {user && !isAdmin && <NotificationsTrigger />}
           {user ? (
@@ -93,7 +96,7 @@ export async function SiteHeader() {
           ) : (
             <SignInTrigger />
           )}
-          <CartButton />
+          {!isAdmin && <CartButton />}
         </div>
       </div>
 
