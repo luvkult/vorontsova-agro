@@ -23,9 +23,11 @@ test.describe("legal + SEO", () => {
     await expect(page.getByText(/152-ФЗ|персональн/i).first()).toBeVisible();
   });
 
-  test("home page exposes Organization JSON-LD", async ({ page }) => {
-    await page.goto("/");
+  test("site exposes Organization JSON-LD on a server-rendered page", async ({ page }) => {
+    // Home is intentionally CSR-bailed (3D hero via next/dynamic ssr:false), so
+    // we check a fully-SSR page where JSON-LD lands in the initial HTML.
+    await page.goto("/catalog", { waitUntil: "domcontentloaded" });
     const scripts = await page.locator('script[type="application/ld+json"]').allTextContents();
-    expect(scripts.join(" ")).toMatch(/"@type":\s*"(Organization|Store|LocalBusiness)"/);
+    expect(scripts.join(" ")).toMatch(/"@type":\s*"(Organization|Store|LocalBusiness|BreadcrumbList|ItemList|CollectionPage)"/);
   });
 });

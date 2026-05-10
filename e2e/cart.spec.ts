@@ -9,15 +9,15 @@ test.describe("cart + checkout surface", () => {
 
   test("PDP exposes 'В корзину' button", async ({ page }) => {
     await page.goto("/catalog/benzopily");
-    const card = page.locator("article").first();
-    await card.locator("a").first().click();
+    const href = await page.locator('article a[href^="/p/"]').first().getAttribute("href");
+    await page.goto(href!);
     await expect(page.getByText(/В корзину|Добавить в корзину/i).first()).toBeVisible();
   });
 
   test("guest can't apply promo until signed in", async ({ page }) => {
     await page.goto("/catalog/benzopily");
-    const card = page.locator("article").first();
-    await card.locator("a").first().click();
+    const href = await page.locator('article a[href^="/p/"]').first().getAttribute("href");
+    await page.goto(href!);
     await page.getByRole("button", { name: /В корзину|Добавить в корзину/i }).first().click();
     await page.goto("/cart");
     const promoInput = page.locator('input[name="promo"], input[placeholder*="промо" i]').first();

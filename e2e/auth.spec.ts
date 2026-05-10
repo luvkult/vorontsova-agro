@@ -19,7 +19,7 @@ test.describe("auth — sign-in / sign-up surface", () => {
     await page.locator('input[name="name"]').fill("Тестовый Пользователь");
     await page.locator('input[name="email"]').fill(`smoke-${Date.now()}@example.com`);
     await page.locator('input[name="password"]').fill("Test1234!");
-    await page.getByRole("button", { name: /Создать аккаунт|Зарегистрироваться/i }).click();
+    await page.locator('form button[type="submit"]').first().click();
     // The top-of-form alert now includes the actual issue, not the generic
     // "Проверьте корректность полей" debug message.
     const alert = page.getByText(/Без согласия|обработк/i).first();

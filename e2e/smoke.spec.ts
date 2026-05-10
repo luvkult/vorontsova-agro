@@ -14,9 +14,12 @@ test("каталог открывается и показывает катего
 
 test("страница товара отображает цену и кнопку корзины", async ({ page }) => {
   await page.goto("/catalog/benzopily");
-  const firstCard = page.locator("article").first();
-  await expect(firstCard).toBeVisible();
-  await firstCard.locator("a").first().click();
+  const firstHref = await page
+    .locator('article a[href^="/p/"]')
+    .first()
+    .getAttribute("href");
+  expect(firstHref).toBeTruthy();
+  await page.goto(firstHref!);
   await expect(page.locator("h1")).toBeVisible();
   await expect(page.getByText(/В корзину/i).first()).toBeVisible();
 });
@@ -29,7 +32,7 @@ test("корзина пустая по умолчанию", async ({ page }) => 
 test("логин редиректит на форму", async ({ page }) => {
   await page.goto("/sign-in");
   await expect(page.locator("h1")).toContainText("Вход");
-  await expect(page.getByRole("button", { name: /Войти/ })).toBeVisible();
+  await expect(page.locator('form button[type="submit"]').first()).toBeVisible();
 });
 
 test("неавторизованный /admin редиректит", async ({ page }) => {

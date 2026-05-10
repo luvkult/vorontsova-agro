@@ -130,14 +130,6 @@ Coverage report: `npx vitest run --coverage` → HTML в `/coverage/index.html`.
 - Третьесторонний CSS / иконки.
 - Static prop drilling / типы — TypeScript уже отлавливает.
 
-## Связь с диплом-отчётом
-
-Покрытие тестами даёт дополнительные баллы на защите ВКР: показывает **зрелость инженерного подхода** (best-practice big-tech). В отчёте:
-- Раздел «Тестирование» в ПЗ — описание стратегии (этот документ кратко)
-- Скриншоты coverage report
-- Список E2E сценариев с шагами
-- Один-два пример unit-теста в листинге
-
 ## Источники
 
 - [Next.js — Testing guide](https://nextjs.org/docs/app/guides/testing)

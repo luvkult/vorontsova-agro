@@ -16,7 +16,7 @@ cp .env.example .env                          # заполнить AUTH_SECRET, 
 npm run dev                                   # http://localhost:3000
 ```
 
-Демо: `admin@vorontsova-agro.ru` / `admin123`, `customer@example.com` / `customer123`.
+Демо-аккаунты задаются в `prisma/seed.ts`. Пароли — в коммите не хранятся, генерятся на seed.
 
 ## Production (Docker)
 
@@ -82,9 +82,7 @@ ALTER ROLE alex SET idle_session_timeout = '10min';
 
 ## .env
 
-Полный список с источниками — в [`PROD-READY-CHECKLIST.md`](./PROD-READY-CHECKLIST.md).
-
-Минимум для запуска:
+Полный список переменных — в `.env.example`. Минимум для запуска:
 
 ```env
 POSTGRES_PASSWORD=...                 # openssl rand -base64 24
@@ -141,4 +139,4 @@ npm run db:studio    # prisma studio (port 5555)
 
 ## Лицензия
 
-Проприетарный код, ИП Воронцова М. С., 2026.
+Проприетарный код. © ИП Воронцова М. С., 2026. Все права защищены.
