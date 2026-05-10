@@ -23,11 +23,12 @@ test.describe("legal + SEO", () => {
     await expect(page.getByText(/152-ФЗ|персональн/i).first()).toBeVisible();
   });
 
-  test("site exposes Organization JSON-LD on a server-rendered page", async ({ page }) => {
-    // Home is intentionally CSR-bailed (3D hero via next/dynamic ssr:false), so
-    // we check a fully-SSR page where JSON-LD lands in the initial HTML.
-    await page.goto("/catalog", { waitUntil: "domcontentloaded" });
+  test("product detail page emits Product/Offer JSON-LD", async ({ page }) => {
+    await page.goto("/catalog/benzopily");
+    const href = await page.locator('article a[href^="/p/"]').first().getAttribute("href");
+    expect(href).toBeTruthy();
+    await page.goto(href!, { waitUntil: "domcontentloaded" });
     const scripts = await page.locator('script[type="application/ld+json"]').allTextContents();
-    expect(scripts.join(" ")).toMatch(/"@type":\s*"(Organization|Store|LocalBusiness|BreadcrumbList|ItemList|CollectionPage)"/);
+    expect(scripts.join(" ")).toMatch(/"@type":\s*"Product"/);
   });
 });
