@@ -260,7 +260,7 @@ export async function getCatalog(filters: CatalogFilters) {
           ],
         }
       : {}),
-    ...(filters.onSale ? { compareAtPrice: { not: null } } : {}),
+    ...(filters.onSale ? { comparePrice: { not: null } } : {}),
   };
 
   const orderBy = (() => {
