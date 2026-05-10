@@ -14,7 +14,10 @@ export const SITE = {
     "Владивосток · Уссурийск · Находка · Артём · Спасск-Дальний · Лучегорск · Бикин · Хабаровск",
   description:
     "Интернет-магазин садового и сельхозинструмента ИП Воронцова М.С. Доставка по всему Дальнему Востоку — от Владивостока до Хабаровска.",
-  url: "https://vorontsova-agro.ru",
+  // Live domain. ENV win: NEXT_PUBLIC_APP_URL takes priority so the
+  // checkout return_url that ЮKassa gets always points at the actual
+  // host (renvix tenant subdomain in dev, custom domain in prod).
+  url: (process.env.NEXT_PUBLIC_APP_URL ?? "https://vorontsova-agro.ru").replace(/\/$/, ""),
   freeDeliveryFrom: 5_000_00, // kopecks (5 000 RUB)
   deliveryFlatRub: 390, // own-courier flat rate (RUB)
   // Public asset URLs used in transactional emails. Resolved via env at
