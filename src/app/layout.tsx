@@ -12,6 +12,7 @@ import { SupportWidget } from "@/components/support/support-widget";
 import { CustomerSupportListener } from "@/components/support/customer-support-listener";
 import { db } from "@/lib/db";
 import { SiteSplash } from "@/components/site-splash";
+import { ScrollUnlockOnNav } from "@/components/scroll-unlock-on-nav";
 import { AuthModal } from "@/components/auth/auth-modal";
 import { YandexMetrica } from "@/components/analytics/yandex-metrica";
 import { AuthStatusSync } from "@/components/auth/auth-status-sync";
@@ -121,6 +122,7 @@ export default async function RootLayout({
         />
         <WishlistHydrator ids={wishlistIds} />
         <SiteSplash />
+        <ScrollUnlockOnNav />
         <SiteHeader />
         {/* `overflow-x-clip` on <main> (not <body>) — body must stay clean
             so `position: fixed` elements (mobile bottom nav) anchor to the
