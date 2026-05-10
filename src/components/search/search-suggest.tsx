@@ -134,7 +134,7 @@ export function SearchSuggest() {
       data.brands.length > 0);
 
   return (
-    <div ref={containerRef} className="relative w-full max-w-2xl">
+    <div ref={containerRef} className="relative w-full">
       <form
         onSubmit={(e) => {
           e.preventDefault();
