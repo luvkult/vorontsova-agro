@@ -56,37 +56,69 @@ const passwordSchema = z
   .regex(/[A-Za-zА-Яа-яЁё]/, "Должна быть хотя бы одна буква")
   .regex(/[0-9]/, "Должна быть хотя бы одна цифра");
 
+// FormData.get() returns string|File|null. Coerce nullish → "" so required
+// fields produce the proper «введите …» message and optional ones don't
+// blow up with the default «expected string, received null».
+const fromFormData = z.preprocess(
+  (v) => (v === null || v === undefined ? "" : v),
+  z.string(),
+);
+const fromFormDataOptional = z.preprocess(
+  (v) => (v === null || v === undefined || v === "" ? undefined : v),
+  z.string().optional(),
+);
+
 const signInSchema = z.object({
-  email: z.string().email("Введите корректный email"),
-  password: z.string().min(1, "Введите пароль"),
-  totpToken: z.string().optional(),
-  recoveryCode: z.string().optional(),
+  email: fromFormData.pipe(z.string().email("Введите корректный email")),
+  password: fromFormData.pipe(z.string().min(1, "Введите пароль")),
+  totpToken: fromFormDataOptional,
+  recoveryCode: fromFormDataOptional,
 });
 
 // Russian mobile in international form. Accepts the masked variant
 // `+7 (912) 345-67-89` typed via PhoneInput as well as a raw `+79123456789`.
 // Strips formatting before pattern check so the regex stays simple.
-const phoneSchema = z
-  .string()
-  .optional()
-  .transform((v) => (v ? v.replace(/[^\d+]/g, "") : v))
-  .refine(
-    (v) => !v || /^\+?7\d{10}$/.test(v),
-    "Телефон должен быть в формате +7 (___) ___-__-__"
-  );
+const phoneSchema = z.preprocess(
+  (v) => {
+    // null (field absent) / "" (empty input) / "+7" (placeholder echo) → undefined
+    if (v === null || v === undefined) return undefined;
+    if (typeof v !== "string") return v;
+    const cleaned = v.replace(/[^\d+]/g, "");
+    if (cleaned === "" || cleaned === "+" || cleaned === "+7") return undefined;
+    return cleaned;
+  },
+  z
+    .string()
+    .optional()
+    .refine(
+      (v) => !v || /^\+?7\d{10}$/.test(v),
+      "Телефон должен быть в формате +7 (___) ___-__-__"
+    ),
+);
+
+// Unchecked checkboxes return null from FormData.get(); coerce to "" so the
+// schema's custom message wins over zod's default «expected string, got null».
+const checkboxOn = z.preprocess(
+  (v) => (v === null || v === undefined ? "" : v),
+  z.literal("on", { message: "Без согласия на обработку персональных данных регистрация невозможна" }),
+);
 
 const signUpSchema = z.object({
-  name: z.string().trim().min(2, "Минимум 2 символа"),
-  email: z.string().email("Введите корректный email"),
-  password: passwordSchema,
+  name: fromFormData.pipe(z.string().trim().min(2, "Минимум 2 символа")),
+  email: fromFormData.pipe(z.string().email("Введите корректный email")),
+  password: fromFormData.pipe(passwordSchema),
   phone: phoneSchema,
   // FZ-152 art. 9 cl. 4 — explicit, separate consent required.
-  consentPersonalData: z.literal("on", {
-    message: "Без согласия на обработку ПДн зарегистрироваться нельзя",
-  }),
-  consentMarketing: z.string().optional().transform((v) => v === "on"),
+  consentPersonalData: checkboxOn,
+  consentMarketing: z.preprocess(
+    (v) => (v === null || v === undefined ? "" : v),
+    z.string().transform((v) => v === "on"),
+  ),
   // Honeypot: hidden field that only bots fill in.
-  honeypot: z.string().max(0, "Bot detected").optional(),
+  honeypot: z.preprocess(
+    (v) => (v === null || v === undefined ? "" : v),
+    z.string().max(0, "Bot detected"),
+  ),
 });
 
 async function getClientIp(): Promise<string> {
