@@ -52,16 +52,29 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "ru_RU",
+    url: "/",
     title: SITE.name,
     description: SITE.description,
     siteName: SITE.name,
+    images: [
+      {
+        url: "/opengraph-image",
+        width: 1200,
+        height: 630,
+        alt: "Воронцова Агро — садовый и сельхозинструмент с доставкой по Дальнему Востоку",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE.name,
+    description: SITE.description,
+    images: ["/opengraph-image"],
   },
   alternates: {
     canonical: "/",
   },
-  icons: {
-    icon: "/favicon.ico",
-  },
+  manifest: "/manifest.webmanifest",
 };
 
 // `viewport-fit: cover` lets the page render under iOS's home-indicator
