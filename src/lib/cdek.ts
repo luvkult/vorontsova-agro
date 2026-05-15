@@ -246,15 +246,27 @@ export type CdekTariffResponse = {
 
 export async function calculateTariff(input: CdekTariffRequest): Promise<CdekTariffResponse> {
   if (MOCK_MODE) {
-    // 350 ₽ flat for ≤1 kg, +50 ₽ per extra kg. 3-5 days delivery period.
+    // Synthetic price that DEPENDS on:
+    //   - total weight (>1 kg → +50 ₽/extra kg)
+    //   - "distance" approximated by abs(toCityCode - fromCityCode),
+    //     which roughly correlates with geographic distance for the
+    //     subset of city codes we care about. Same-city is cheapest;
+    //     Far-East→Moscow is the priciest. Plays well in the UI where
+    //     users compare delivery cost between cities.
     const totalWeight = input.packages.reduce((s, p) => s + (p.weight || 0), 0);
     const extraKg = Math.max(0, Math.ceil((totalWeight - 1000) / 1000));
-    const sum = 350 + extraKg * 50;
+    const distanceUnits = Math.abs(input.toCityCode - input.fromCityCode);
+    // Cap to keep numbers sane and avoid negative period for negative codes.
+    const distance = Math.min(distanceUnits, 800);
+    const base = 250 + Math.round(distance * 1.8); // 250 ₽ same-city … ~1690 ₽ across the country
+    const sum = base + extraKg * 50;
+    const periodMin = 2 + Math.floor(distance / 100);
+    const periodMax = periodMin + 3;
     return {
       delivery_sum: sum,
       total_sum: sum,
-      period_min: 3,
-      period_max: 5,
+      period_min: periodMin,
+      period_max: periodMax,
       weight_calc: totalWeight,
     };
   }
