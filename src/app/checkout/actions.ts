@@ -205,6 +205,16 @@ export async function createOrderAction(
   const session = await auth();
   if (!session?.user?.id) redirect("/sign-in?next=/checkout");
 
+  // Verify the session user still exists in the DB. After a seed reset
+  // (or admin-side user deletion) the JWT cookie in the browser may point
+  // to a vanished User row, which would later throw P2003 on Order.userId.
+  // Kick those sessions back to /sign-in instead of crashing.
+  const userExists = await db.user.findUnique({
+    where: { id: session.user.id },
+    select: { id: true },
+  });
+  if (!userExists) redirect("/sign-in?next=/checkout&stale=1");
+
   const itemsRaw = formData.get("items");
   let parsedItems: unknown;
   try {
