@@ -39,7 +39,14 @@ export async function GET(req: NextRequest) {
 
   const city = await db.city.findUnique({
     where: { id: cityId },
-    select: { id: true, name: true, cdekCode: true, boxberryCode: true },
+    select: {
+      id: true,
+      name: true,
+      cdekCode: true,
+      boxberryCode: true,
+      lat: true,
+      lng: true,
+    },
   });
   // Stale city in client persisted store (re-seed, soft delete) — fail soft
   // with empty points + a hint flag rather than 404. The client treats this
@@ -67,7 +74,11 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ points: hit.data });
     }
     try {
-      const list = await cdek.getPickupPoints(city.cdekCode);
+      const list = await cdek.getPickupPoints(city.cdekCode, {
+        cityName: city.name,
+        lat: city.lat,
+        lng: city.lng,
+      });
       const points = list.slice(0, 200).map((p) => ({
         id: `cdek-${p.code}`,
         externalCode: p.code,

@@ -119,8 +119,11 @@ export type CdekDeliveryPoint = {
   weight_max?: number;
 };
 
-export async function getPickupPoints(cityCode: number): Promise<CdekDeliveryPoint[]> {
-  if (MOCK_MODE) return mockPickupPoints(cityCode);
+export async function getPickupPoints(
+  cityCode: number,
+  opts?: { cityName?: string; lat?: number | null; lng?: number | null }
+): Promise<CdekDeliveryPoint[]> {
+  if (MOCK_MODE) return mockPickupPoints(cityCode, opts);
   return request<CdekDeliveryPoint[]>("/deliverypoints", {
     method: "GET",
     query: { city_code: cityCode, is_handout: true, type: "ALL" },
@@ -129,15 +132,32 @@ export async function getPickupPoints(cityCode: number): Promise<CdekDeliveryPoi
 
 // Synthetic pickup points for mock mode. Three points per city — enough to
 // exercise the UI selector and let the order go through with `pickupPointCode`.
-function mockPickupPoints(cityCode: number): CdekDeliveryPoint[] {
+// When city coordinates are available we scatter the three points around the
+// center so the map shows them as distinct markers, not a single overlap.
+function mockPickupPoints(
+  cityCode: number,
+  opts?: { cityName?: string; lat?: number | null; lng?: number | null }
+): CdekDeliveryPoint[] {
+  // Default to Vladivostok center if city has no coords — keeps mock usable
+  // even for legacy cities that were seeded without lat/lng.
+  const centerLat = opts?.lat ?? 43.117;
+  const centerLng = opts?.lng ?? 131.875;
+  const cityLabel = opts?.cityName ?? "Тестовый город";
+
+  // Three deterministic offsets in degrees — roughly 1.5-4 km apart at typical
+  // latitudes. Spacing makes the three placemarks legible on default zoom.
+  const offsets: Array<[number, number]> = [
+    [0.012, -0.018], // north-east
+    [-0.015, 0.020], // south-west
+    [0.025, 0.005],  // east
+  ];
+
   const base = {
     location: {
       country_code: "RU",
       city_code: cityCode,
-      city: "Тестовый город",
+      city: cityLabel,
       postal_code: "000000",
-      longitude: 131.875,
-      latitude: 43.117,
     },
     have_cashless: true,
     have_cash: true,
@@ -145,29 +165,48 @@ function mockPickupPoints(cityCode: number): CdekDeliveryPoint[] {
     is_handout: true,
     is_reception: false,
   };
+
   return [
     {
       ...base,
       code: `MOCK${cityCode}-A`,
       name: "ПВЗ Центральный",
       type: "PVZ" as const,
-      location: { ...base.location, address: "ул. Светланская, 1", address_full: "Россия, ул. Светланская, 1" },
+      location: {
+        ...base.location,
+        address: "ул. Центральная, 1",
+        address_full: `Россия, ${cityLabel}, ул. Центральная, 1`,
+        latitude: centerLat + offsets[0][0],
+        longitude: centerLng + offsets[0][1],
+      },
       work_time: "Пн-Пт 10:00-20:00, Сб-Вс 11:00-18:00",
     },
     {
       ...base,
       code: `MOCK${cityCode}-B`,
-      name: "ПВЗ на Океанском",
+      name: "ПВЗ Северный",
       type: "PVZ" as const,
-      location: { ...base.location, address: "Океанский пр-т, 50", address_full: "Россия, Океанский пр-т, 50" },
+      location: {
+        ...base.location,
+        address: "пр. Северный, 50",
+        address_full: `Россия, ${cityLabel}, пр. Северный, 50`,
+        latitude: centerLat + offsets[1][0],
+        longitude: centerLng + offsets[1][1],
+      },
       work_time: "Ежедневно 09:00-21:00",
     },
     {
       ...base,
       code: `MOCK${cityCode}-C`,
-      name: "Постамат у метро",
+      name: "Постамат «У дома»",
       type: "POSTAMAT" as const,
-      location: { ...base.location, address: "ТЦ «Калина Молл»", address_full: "Россия, ТЦ «Калина Молл»" },
+      location: {
+        ...base.location,
+        address: "ТЦ «Калина Молл»",
+        address_full: `Россия, ${cityLabel}, ТЦ «Калина Молл»`,
+        latitude: centerLat + offsets[2][0],
+        longitude: centerLng + offsets[2][1],
+      },
       work_time: "Круглосуточно",
     },
   ];
