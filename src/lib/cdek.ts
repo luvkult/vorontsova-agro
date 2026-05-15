@@ -7,6 +7,13 @@ const BASE_URL = process.env.CDEK_BASE_URL || "https://api.edu.cdek.ru/v2";
 const CLIENT_ID = process.env.CDEK_CLIENT_ID;
 const CLIENT_SECRET = process.env.CDEK_CLIENT_SECRET;
 
+// Mock mode: when CDEK_MOCK=1 we never call api.edu.cdek.ru. Tariff calc,
+// pickup-point list and order creation return deterministic synthetic data
+// so the whole checkout flow (and the admin CDEK form) works end-to-end
+// for testing/diploma demos without depending on the (now-deactivated)
+// public sandbox credentials.
+export const MOCK_MODE = process.env.CDEK_MOCK === "1";
+
 export const SENDER_CITY_CODE = Number(process.env.CDEK_SENDER_CITY_CODE) || 75;
 export const SENDER_POSTAL_CODE = process.env.CDEK_SENDER_POSTAL_CODE || "690000";
 
@@ -113,10 +120,57 @@ export type CdekDeliveryPoint = {
 };
 
 export async function getPickupPoints(cityCode: number): Promise<CdekDeliveryPoint[]> {
+  if (MOCK_MODE) return mockPickupPoints(cityCode);
   return request<CdekDeliveryPoint[]>("/deliverypoints", {
     method: "GET",
     query: { city_code: cityCode, is_handout: true, type: "ALL" },
   });
+}
+
+// Synthetic pickup points for mock mode. Three points per city — enough to
+// exercise the UI selector and let the order go through with `pickupPointCode`.
+function mockPickupPoints(cityCode: number): CdekDeliveryPoint[] {
+  const base = {
+    location: {
+      country_code: "RU",
+      city_code: cityCode,
+      city: "Тестовый город",
+      postal_code: "000000",
+      longitude: 131.875,
+      latitude: 43.117,
+    },
+    have_cashless: true,
+    have_cash: true,
+    is_dressing_room: false,
+    is_handout: true,
+    is_reception: false,
+  };
+  return [
+    {
+      ...base,
+      code: `MOCK${cityCode}-A`,
+      name: "ПВЗ Центральный",
+      type: "PVZ" as const,
+      location: { ...base.location, address: "ул. Светланская, 1", address_full: "Россия, ул. Светланская, 1" },
+      work_time: "Пн-Пт 10:00-20:00, Сб-Вс 11:00-18:00",
+    },
+    {
+      ...base,
+      code: `MOCK${cityCode}-B`,
+      name: "ПВЗ на Океанском",
+      type: "PVZ" as const,
+      location: { ...base.location, address: "Океанский пр-т, 50", address_full: "Россия, Океанский пр-т, 50" },
+      work_time: "Ежедневно 09:00-21:00",
+    },
+    {
+      ...base,
+      code: `MOCK${cityCode}-C`,
+      name: "Постамат у метро",
+      type: "POSTAMAT" as const,
+      location: { ...base.location, address: "ТЦ «Калина Молл»", address_full: "Россия, ТЦ «Калина Молл»" },
+      work_time: "Круглосуточно",
+    },
+  ];
 }
 
 // =============================================================================
@@ -152,6 +206,19 @@ export type CdekTariffResponse = {
 };
 
 export async function calculateTariff(input: CdekTariffRequest): Promise<CdekTariffResponse> {
+  if (MOCK_MODE) {
+    // 350 ₽ flat for ≤1 kg, +50 ₽ per extra kg. 3-5 days delivery period.
+    const totalWeight = input.packages.reduce((s, p) => s + (p.weight || 0), 0);
+    const extraKg = Math.max(0, Math.ceil((totalWeight - 1000) / 1000));
+    const sum = 350 + extraKg * 50;
+    return {
+      delivery_sum: sum,
+      total_sum: sum,
+      period_min: 3,
+      period_max: 5,
+      weight_calc: totalWeight,
+    };
+  }
   const body = {
     type: 1, // 1 = "интернет-магазин"
     currency: 1, // 1 = RUB
@@ -218,6 +285,14 @@ export type CdekOrderResponse = {
 };
 
 export async function createOrder(input: CdekOrderInput): Promise<CdekOrderResponse> {
+  if (MOCK_MODE) {
+    // Generate a deterministic-ish uuid from order number so multiple runs
+    // for the same order don't conflict, and stamp an ACCEPTED state.
+    return {
+      entity: { uuid: `mock-${input.number}-${Date.now().toString(36)}` },
+      requests: [{ state: "SUCCESSFUL", type: "CREATE" }],
+    };
+  }
   const body: Record<string, unknown> = {
     type: input.type,
     number: input.number,
@@ -253,6 +328,15 @@ export type CdekOrderInfo = {
 };
 
 export async function getOrderInfo(uuid: string): Promise<CdekOrderInfo> {
+  if (MOCK_MODE) {
+    return {
+      entity: {
+        uuid,
+        cdek_number: `MOCK-${uuid.slice(-8).toUpperCase()}`,
+        statuses: [{ code: "ACCEPTED", name: "Принят", date_time: new Date().toISOString() }],
+      },
+    };
+  }
   return request<CdekOrderInfo>(`/orders/${uuid}`, { method: "GET" });
 }
 
