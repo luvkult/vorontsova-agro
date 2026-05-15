@@ -526,6 +526,98 @@ export function CheckoutForm({
               </label>
             ))}
           </div>
+
+          {/* B2B-блок: появляется только при выборе «Безнал». На сервере
+              superRefine требует поля только при isLegalEntity = true. */}
+          {payment === "TRANSFER" && (
+            <div className="mt-4 rounded-2xl border border-border bg-secondary/20 p-4">
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  name="isLegalEntity"
+                  defaultChecked
+                />
+                <span>
+                  Я оплачиваю как юридическое лицо или ИП — пришлите счёт на оплату по реквизитам
+                </span>
+              </label>
+
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <div className="sm:col-span-2">
+                  <Label htmlFor="legalName">Название организации</Label>
+                  <Input id="legalName" name="legalName" placeholder='ООО «Ромашка»' />
+                </div>
+                <div>
+                  <Label htmlFor="legalInn">ИНН</Label>
+                  <Input
+                    id="legalInn"
+                    name="legalInn"
+                    inputMode="numeric"
+                    pattern="\d{10}|\d{12}"
+                    placeholder="10 или 12 цифр"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="legalKpp">КПП (только для юр.лиц)</Label>
+                  <Input
+                    id="legalKpp"
+                    name="legalKpp"
+                    inputMode="numeric"
+                    pattern="\d{9}"
+                    placeholder="9 цифр"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <Label htmlFor="legalAddress">Юридический адрес</Label>
+                  <Input
+                    id="legalAddress"
+                    name="legalAddress"
+                    placeholder="г. Москва, ул. Тверская, д. 1"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <Label htmlFor="legalBankName">Банк (необязательно)</Label>
+                  <Input id="legalBankName" name="legalBankName" placeholder="ПАО Сбербанк" />
+                </div>
+                <div>
+                  <Label htmlFor="legalBankAccount">Расчётный счёт</Label>
+                  <Input
+                    id="legalBankAccount"
+                    name="legalBankAccount"
+                    inputMode="numeric"
+                    pattern="\d{20}"
+                    placeholder="20 цифр"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="legalBankBik">БИК</Label>
+                  <Input
+                    id="legalBankBik"
+                    name="legalBankBik"
+                    inputMode="numeric"
+                    pattern="\d{9}"
+                    placeholder="9 цифр"
+                  />
+                </div>
+              </div>
+
+              <p className="mt-3 text-xs text-muted-foreground">
+                После оформления заказа мы пришлём вам PDF-счёт на email. Оплата — в течение
+                5 рабочих дней.
+              </p>
+            </div>
+          )}
+
+          {/* CASH + CDEK: предупреждаем что плательщик передаст деньги в ПВЗ
+              (наложенный платёж). UI-инфо, серверу не нужно — он сам видит
+              комбинацию payment+delivery и проставляет codAmount. */}
+          {payment === "CASH" && delivery === "CDEK" && (
+            <p className="mt-3 rounded-xl border border-amber-300/60 bg-amber-50 p-3 text-sm text-amber-900">
+              <strong>Наложенный платёж.</strong> Оплата происходит в ПВЗ СДЭК при получении
+              посылки. Курьеру СДЭК передаётся сумма заказа — мы пометим это в заявке.
+            </p>
+          )}
         </section>
 
         <Separator />

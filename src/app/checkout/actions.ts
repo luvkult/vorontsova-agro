@@ -70,6 +70,75 @@ const checkoutSchema = z.object({
     )
     .min(1, "Корзина пуста")
     .max(50, "В корзине не больше 50 разных товаров"),
+  // B2B-блок: появляется когда покупатель — юр.лицо и платит безналом.
+  // Все поля приходят опционально; рефайн ниже проверяет их обязательность
+  // при isLegalEntity + paymentMethod = TRANSFER.
+  isLegalEntity: z
+    .union([z.boolean(), z.literal("on"), z.literal("true"), z.literal("false")])
+    .optional()
+    .transform((v) => v === true || v === "on" || v === "true"),
+  legalName: z.string().trim().max(200).optional().or(z.literal("").transform(() => undefined)),
+  legalInn: z
+    .string()
+    .trim()
+    .regex(/^\d{10}$|^\d{12}$/, "ИНН: 10 (юрлицо) или 12 (ИП) цифр")
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
+  legalKpp: z
+    .string()
+    .trim()
+    .regex(/^\d{9}$/, "КПП: ровно 9 цифр")
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
+  legalAddress: z.string().trim().max(300).optional().or(z.literal("").transform(() => undefined)),
+  legalBankName: z.string().trim().max(200).optional().or(z.literal("").transform(() => undefined)),
+  legalBankAccount: z
+    .string()
+    .trim()
+    .regex(/^\d{20}$/, "Расчётный счёт: ровно 20 цифр")
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
+  legalBankBik: z
+    .string()
+    .trim()
+    .regex(/^\d{9}$/, "БИК: ровно 9 цифр")
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
+})
+.superRefine((data, ctx) => {
+  // Юрлицо обязательно сейчас только при безналичной оплате — иначе
+  // менеджеру некуда выставлять счёт.
+  if (data.isLegalEntity && data.paymentMethod !== "TRANSFER") {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["paymentMethod"],
+      message: "Для оплаты от юр.лица выберите способ «Безнал по реквизитам».",
+    });
+  }
+  if (data.paymentMethod === "TRANSFER" && data.isLegalEntity) {
+    const required: Array<[keyof typeof data, string]> = [
+      ["legalName", "Название организации"],
+      ["legalInn", "ИНН"],
+      ["legalAddress", "Юридический адрес"],
+    ];
+    for (const [field, label] of required) {
+      if (!data[field]) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [field as string],
+          message: `${label} обязательно`,
+        });
+      }
+    }
+    // КПП требуется только если ИНН 10 цифр (юрлицо). У ИП (12 цифр) КПП нет.
+    if (data.legalInn && data.legalInn.length === 10 && !data.legalKpp) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["legalKpp"],
+        message: "КПП обязателен для юр.лица",
+      });
+    }
+  }
 });
 
 export type CheckoutState = {
@@ -162,6 +231,14 @@ export async function createOrderAction(
     paymentMethod: formData.get("paymentMethod"),
     couponCode: formData.get("couponCode") || undefined,
     items: parsedItems,
+    isLegalEntity: formData.get("isLegalEntity") || undefined,
+    legalName: formData.get("legalName") || undefined,
+    legalInn: formData.get("legalInn") || undefined,
+    legalKpp: formData.get("legalKpp") || undefined,
+    legalAddress: formData.get("legalAddress") || undefined,
+    legalBankName: formData.get("legalBankName") || undefined,
+    legalBankAccount: formData.get("legalBankAccount") || undefined,
+    legalBankBik: formData.get("legalBankBik") || undefined,
   });
 
   if (!parsed.success) {
@@ -521,6 +598,14 @@ export async function createOrderAction(
           ? "POST"
           : null;
 
+    // Cash-on-delivery: CDEK collects payment from the recipient at the PVZ.
+    // Snapshot the amount (kopecks) so the admin invoice and CDEK API both
+    // see the same number even after follow-up totals changes.
+    const codAmount =
+      data.paymentMethod === "CASH" && data.deliveryMethod === "CDEK"
+        ? total
+        : null;
+
     const created = await tx.order.create({
       data: {
         number,
@@ -543,6 +628,16 @@ export async function createOrderAction(
         customerNote: data.comment,
         guestEmail: data.email,
         guestPhone: data.phone,
+        // B2B-снимок (заполнены только при isLegalEntity + TRANSFER).
+        isLegalEntity: data.isLegalEntity,
+        legalName: data.legalName,
+        legalInn: data.legalInn,
+        legalKpp: data.legalKpp,
+        legalAddress: data.legalAddress,
+        legalBankName: data.legalBankName,
+        legalBankAccount: data.legalBankAccount,
+        legalBankBik: data.legalBankBik,
+        codAmount,
         items: { create: resolvedLines.map(({ weightGrams: _w, ...rest }) => rest) },
         history: {
           create: {
@@ -581,6 +676,8 @@ export async function createOrderAction(
       totalPrice: it.totalPrice,
     })),
     recipientName: data.fullName,
+    isLegalEntity: order.isLegalEntity,
+    codAmount: order.codAmount,
   });
   void createNotification({
     userId: session.user.id,

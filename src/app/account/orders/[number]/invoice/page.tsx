@@ -7,7 +7,7 @@ import { SITE } from "@/lib/site";
 import { InvoicePrintTrigger } from "./print-trigger";
 
 export const metadata = {
-  title: "Чек заказа",
+  title: "Счёт / накладная",
   robots: { index: false, follow: false },
 };
 
@@ -37,7 +37,7 @@ export default async function InvoicePage({ params }: Props) {
       <header className="mt-4 flex flex-wrap items-end justify-between gap-4 border-b border-foreground/15 pb-6">
         <div>
           <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
-            Чек / накладная
+            {order.isLegalEntity ? "Счёт на оплату" : "Чек / накладная"}
           </p>
           <h1 className="mt-2 font-heading text-3xl font-bold">
             {order.number}
@@ -144,6 +144,98 @@ export default async function InvoicePage({ params }: Props) {
           <span className="tabular-nums">{formatPrice(order.total)}</span>
         </div>
       </section>
+
+      {/* B2B-блок: реквизиты плательщика и продавца для безналичной оплаты. */}
+      {order.isLegalEntity && (
+        <section className="mt-10 grid gap-6 rounded-2xl border border-foreground/15 p-5 sm:grid-cols-2">
+          <div>
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Плательщик
+            </h2>
+            <p className="mt-2 text-sm font-medium">{order.legalName}</p>
+            <dl className="mt-2 space-y-1 text-xs text-muted-foreground">
+              <div>
+                <dt className="inline">ИНН: </dt>
+                <dd className="inline tabular-nums">{order.legalInn}</dd>
+              </div>
+              {order.legalKpp && (
+                <div>
+                  <dt className="inline">КПП: </dt>
+                  <dd className="inline tabular-nums">{order.legalKpp}</dd>
+                </div>
+              )}
+              {order.legalAddress && (
+                <div>
+                  <dt>Юр.адрес:</dt>
+                  <dd>{order.legalAddress}</dd>
+                </div>
+              )}
+              {order.legalBankName && (
+                <div>
+                  <dt>Банк:</dt>
+                  <dd>{order.legalBankName}</dd>
+                </div>
+              )}
+              {order.legalBankAccount && (
+                <div>
+                  <dt className="inline">Р/с: </dt>
+                  <dd className="inline tabular-nums">{order.legalBankAccount}</dd>
+                </div>
+              )}
+              {order.legalBankBik && (
+                <div>
+                  <dt className="inline">БИК: </dt>
+                  <dd className="inline tabular-nums">{order.legalBankBik}</dd>
+                </div>
+              )}
+            </dl>
+          </div>
+          <div>
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Получатель платежа
+            </h2>
+            <p className="mt-2 text-sm font-medium">{SITE.legalName}</p>
+            <dl className="mt-2 space-y-1 text-xs text-muted-foreground">
+              <div>
+                <dt className="inline">ИНН: </dt>
+                <dd className="inline tabular-nums">{SITE.inn}</dd>
+              </div>
+              <div>
+                <dt className="inline">ОГРНИП: </dt>
+                <dd className="inline tabular-nums">{SITE.ogrnip}</dd>
+              </div>
+              <div>
+                <dt>Банк:</dt>
+                <dd>{SITE.bank.name}</dd>
+              </div>
+              <div>
+                <dt className="inline">БИК: </dt>
+                <dd className="inline tabular-nums">{SITE.bank.bik}</dd>
+              </div>
+              <div>
+                <dt className="inline">К/с: </dt>
+                <dd className="inline tabular-nums">{SITE.bank.corrAccount}</dd>
+              </div>
+              <div>
+                <dt className="inline">Р/с: </dt>
+                <dd className="inline tabular-nums">{SITE.bank.settlementAccount}</dd>
+              </div>
+            </dl>
+          </div>
+          <div className="sm:col-span-2 rounded-xl bg-secondary/30 p-3 text-xs">
+            <strong className="font-medium">Назначение платежа:</strong> Оплата по счёту № {order.number} от{" "}
+            {formatDateTime(order.createdAt)}. Без НДС.
+          </div>
+        </section>
+      )}
+
+      {/* COD-плашка: предупреждение о наложенном платеже. */}
+      {order.codAmount && order.codAmount > 0 && (
+        <section className="mt-6 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+          <strong className="font-medium">Наложенный платёж — {formatPrice(order.codAmount)}.</strong>{" "}
+          Сумма передаётся в СДЭК; вы оплачиваете её при получении посылки в ПВЗ.
+        </section>
+      )}
 
       <footer className="mt-10 border-t border-foreground/15 pt-6 text-xs text-muted-foreground">
         <p>

@@ -20,6 +20,14 @@ export const SITE = {
   url: (process.env.NEXT_PUBLIC_APP_URL ?? "https://vorontsova-agro.ru").replace(/\/$/, ""),
   freeDeliveryFrom: 5_000_00, // kopecks (5 000 RUB)
   deliveryFlatRub: 390, // own-courier flat rate (RUB)
+  // Банковские реквизиты для B2B-инвойсов (paymentMethod=TRANSFER).
+  // Подменяются через env переменные на проде. Дефолты — для теста.
+  bank: {
+    name: process.env.INVOICE_BANK_NAME ?? "АО «АЛЬФА-БАНК»",
+    bik: process.env.INVOICE_BANK_BIK ?? "044525593",
+    corrAccount: process.env.INVOICE_BANK_CORR_ACCOUNT ?? "30101810200000000593",
+    settlementAccount: process.env.INVOICE_BANK_ACCOUNT ?? "40802810500001234567",
+  },
   // Public asset URLs used in transactional emails. Resolved via env at
   // runtime so localhost dev and production point to the right host.
   brandLogoUrl: "/brand/logo.png",

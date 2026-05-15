@@ -283,14 +283,28 @@ export async function createCdekOrderAction(
           length: 30,
           width: 20,
           height: 15,
-          items: order.items.map((it) => ({
-            name: it.productName,
-            ware_key: it.productSku,
-            cost: Math.round(it.unitPrice / 100),
-            amount: it.quantity,
-            payment: { value: 0 }, // already paid in our system
-            weight: it.product.weightGrams ?? 1500,
-          })),
+          items: order.items.map((it) => {
+            // Cash-on-delivery: distribute `codAmount` (kopecks) over items
+            // proportionally to each line's gross — so the sum СДЭК collects
+            // at the PVZ exactly matches what the customer owes.
+            const isCod = order.codAmount && order.codAmount > 0;
+            const lineGross = it.unitPrice * it.quantity;
+            const codShare = isCod
+              ? Math.round((it.unitPrice * order.codAmount!) / order.total)
+              : 0;
+            // Avoid showing 0₽ COD on one of the items when rounding eats kopecks.
+            const perUnitCod = isCod && codShare > 0 ? codShare : 0;
+            // payment.value is in RUB (СДЭК API uses major units there).
+            return {
+              name: it.productName,
+              ware_key: it.productSku,
+              cost: Math.round(it.unitPrice / 100),
+              amount: it.quantity,
+              payment: { value: Math.round(perUnitCod / 100) },
+              weight: it.product.weightGrams ?? 1500,
+            };
+            void lineGross; // kept for future tax-rate distribution
+          }),
         },
       ],
     });

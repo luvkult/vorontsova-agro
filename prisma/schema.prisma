@@ -649,6 +649,23 @@ model Order {
   customerNote String? @db.Text
   internalNote String? @db.Text
 
+  // B2B (юр.лицо). Заполняется при paymentMethod = TRANSFER когда покупатель
+  // юрлицо. UI показывает форму реквизитов, server-action валидирует и
+  // сохраняет; в админке те же поля идут в инвойс /account/orders/<n>/invoice.
+  isLegalEntity   Boolean @default(false)
+  legalName       String?
+  legalInn        String? // ИНН: 10 (юрлицо) или 12 (ИП) цифр
+  legalKpp        String? // 9 цифр; нет у ИП
+  legalAddress    String?
+  legalBankName   String?
+  legalBankAccount String?
+  legalBankBik    String?
+
+  // CDEK Cash-on-Delivery: when paymentMethod=CASH and deliveryMethod=CDEK
+  // we pass codAmount (kopecks) to CDEK at order creation so the recipient
+  // pays at the pickup point. Stored for audit; CDEK doesn't echo it back.
+  codAmount Int? // копейки
+
   couponId String?
 
   createdAt   DateTime  @default(now())

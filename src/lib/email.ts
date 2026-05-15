@@ -247,6 +247,10 @@ type OrderEmailData = {
   total: number;
   items: OrderItem[];
   recipientName: string;
+  // B2B: presence of invoice link switches CTA from "Открыть заказ" to
+  // "Скачать счёт", and adds a hint paragraph about settlement deadlines.
+  isLegalEntity?: boolean;
+  codAmount?: number | null;
 };
 
 export async function sendOrderConfirmation(to: string, order: OrderEmailData) {
@@ -284,12 +288,26 @@ export async function sendOrderConfirmation(to: string, order: OrderEmailData) {
             </td>
           </tr>
         </table>
-        <p style="margin:20px 0 0;color:${C.muted};font-size:13px;">
-          Чек по 54-ФЗ направлен ЮKassa автоматически на этот адрес.
-        </p>
+        ${
+          order.isLegalEntity
+            ? `<p style="margin:20px 0 0;color:${C.muted};font-size:13px;">
+                 Счёт на оплату по реквизитам сформирован. Срок оплаты — 5 рабочих дней с момента
+                 получения письма. После поступления средств мы соберём и отправим заказ.
+               </p>`
+            : order.codAmount && order.codAmount > 0
+              ? `<p style="margin:20px 0 0;color:${C.muted};font-size:13px;">
+                   <strong style="color:${C.foreground};">Наложенный платёж — ${formatPrice(order.codAmount)}.</strong>
+                   Оплата происходит в пункте выдачи СДЭК при получении посылки.
+                 </p>`
+              : `<p style="margin:20px 0 0;color:${C.muted};font-size:13px;">
+                   Чек по 54-ФЗ направлен ЮKassa автоматически на этот адрес.
+                 </p>`
+        }
       `,
-      ctaUrl: `${SITE.url}/account/orders/${order.number}`,
-      ctaLabel: "Открыть заказ",
+      ctaUrl: order.isLegalEntity
+        ? `${SITE.url}/account/orders/${order.number}/invoice`
+        : `${SITE.url}/account/orders/${order.number}`,
+      ctaLabel: order.isLegalEntity ? "Скачать счёт" : "Открыть заказ",
     }),
   });
 }
